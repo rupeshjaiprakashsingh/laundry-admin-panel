@@ -34,16 +34,20 @@ test('all Admin Panel table pages use proportional flex columns and fit within s
     const totalMinWidth = minWidths.reduce((s, v) => s + v, 0);
 
     assert.ok(
-      totalMinWidth <= 980,
-      `${relPath} total minWidth (${totalMinWidth}px) exceeds 980px laptop viewport budget`,
+      totalMinWidth <= 850,
+      `${relPath} total minWidth (${totalMinWidth}px) exceeds 850px DPI-scaled laptop viewport budget`,
     );
   }
 });
 
-test('global theme configures compact MuiDataGrid cells and sticky right actions column', () => {
+test('global theme & root HTML configure compact typography, compact DataGrid density, and sticky right actions column', () => {
   const themePath = path.resolve(process.cwd(), 'src/theme/theme.ts');
   const themeContent = fs.readFileSync(themePath, 'utf8');
+  const htmlPath = path.resolve(process.cwd(), 'index.html');
+  const htmlContent = fs.readFileSync(htmlPath, 'utf8');
 
+  assert.ok(htmlContent.includes('html { font-size: 13.5px; }'), 'index.html must scale root font-size to 13.5px');
+  assert.ok(themeContent.includes("density: 'compact'"), 'theme.ts must set MuiDataGrid default density to compact');
   assert.ok(themeContent.includes('MuiDataGrid'), 'theme.ts must configure MuiDataGrid overrides');
   assert.ok(
     themeContent.includes('data-field="actions"'),

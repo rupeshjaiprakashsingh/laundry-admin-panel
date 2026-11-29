@@ -20,18 +20,36 @@ export const getTheme = (mode: PaletteMode) =>
     },
     typography: {
       fontFamily: '"Inter", "Roboto", sans-serif',
-      h1: { fontWeight: 800 },
-      h2: { fontWeight: 700 },
-      h3: { fontWeight: 700 },
-      h4: { fontWeight: 700 },
-      h5: { fontWeight: 600 },
-      h6: { fontWeight: 600 },
+      fontSize: 12.5,
+      h1: { fontWeight: 800, fontSize: '1.6rem' },
+      h2: { fontWeight: 700, fontSize: '1.4rem' },
+      h3: { fontWeight: 700, fontSize: '1.25rem' },
+      h4: { fontWeight: 700, fontSize: '1.12rem' },
+      h5: { fontWeight: 700, fontSize: '1.02rem' },
+      h6: { fontWeight: 600, fontSize: '0.92rem' },
+      subtitle1: { fontSize: '0.84rem' },
+      subtitle2: { fontSize: '0.78rem' },
+      body1: { fontSize: '0.8rem' },
+      body2: { fontSize: '0.76rem' },
+      caption: { fontSize: '0.7rem' },
+      button: { fontSize: '0.76rem', fontWeight: 600 },
     },
-    shape: { borderRadius: 12 },
+    shape: { borderRadius: 10 },
     components: {
       MuiButton: {
+        defaultProps: { size: 'small' },
         styleOverrides: {
-          root: { textTransform: 'none', fontWeight: 600, borderRadius: 10 },
+          root: { textTransform: 'none', fontWeight: 600, borderRadius: 8, fontSize: '0.76rem', padding: '5px 12px' },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: { textTransform: 'none', fontWeight: 700, fontSize: '0.76rem', minHeight: 36, padding: '6px 12px' },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          root: { minHeight: 36 },
         },
       },
       MuiCard: {
@@ -61,33 +79,56 @@ export const getTheme = (mode: PaletteMode) =>
           },
         },
       },
-      MuiChip: { styleOverrides: { root: { fontWeight: 600, borderRadius: 8 } } },
+      MuiChip: {
+        styleOverrides: {
+          root: { fontWeight: 600, borderRadius: 6, fontSize: '0.7rem' },
+          sizeSmall: { height: 20, fontSize: '0.68rem', '& .MuiChip-label': { paddingLeft: 6, paddingRight: 6 } },
+        },
+      },
       MuiTableCell: {
         styleOverrides: {
-          root: { borderColor: mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' },
+          root: { borderColor: mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', fontSize: '0.76rem', padding: '6px 10px' },
         },
       },
       // Compact DataGrid cell & header spacing so all columns and Action buttons fit on standard laptop screens without horizontal scrolling
       MuiDataGrid: {
+        defaultProps: {
+          density: 'compact',
+        },
         styleOverrides: {
           root: {
+            fontSize: '0.76rem',
             '& .MuiDataGrid-cell': {
-              paddingLeft: 6,
-              paddingRight: 6,
+              paddingLeft: 5,
+              paddingRight: 5,
+              fontSize: '0.75rem',
+              display: 'flex',
+              alignItems: 'center',
+            },
+            '& .MuiDataGrid-cell .MuiTypography-root': {
+              fontSize: '0.75rem',
+              lineHeight: 1.2,
             },
             '& .MuiDataGrid-columnHeader': {
-              paddingLeft: 6,
-              paddingRight: 6,
+              paddingLeft: 5,
+              paddingRight: 5,
             },
             '& .MuiDataGrid-columnHeaderTitle': {
               fontWeight: 700,
-              fontSize: '0.76rem',
-              lineHeight: 1.2,
+              fontSize: '0.73rem',
+              lineHeight: 1.15,
+            },
+            '& .MuiDataGrid-footerContainer': {
+              minHeight: 36,
+              maxHeight: 36,
+              '& .MuiTablePagination-root, & .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
+                fontSize: '0.73rem',
+              },
             },
             '& .MuiDataGrid-cellCheckbox, & .MuiDataGrid-columnHeaderCheckbox': {
-              width: '38px !important',
-              minWidth: '38px !important',
-              maxWidth: '38px !important',
+              width: '34px !important',
+              minWidth: '34px !important',
+              maxWidth: '34px !important',
               paddingLeft: 2,
               paddingRight: 2,
             },

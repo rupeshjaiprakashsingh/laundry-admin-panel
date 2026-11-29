@@ -24,22 +24,22 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, subtitle, Icon, color
           background: alpha(color, 0.12),
         }}
       />
-      <CardContent sx={{ p: 3 }}>
+      <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.7rem' }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4, fontSize: '0.68rem' }}>
               {title}
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: theme.palette.text.primary, lineHeight: 1 }}>
+            <Typography variant="h4" sx={{ fontWeight: 800, fontSize: '1.25rem', color: theme.palette.text.primary, lineHeight: 1.1 }}>
               {value}
             </Typography>
             {subtitle && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35, fontSize: '0.72rem' }}>
                 {subtitle}
               </Typography>
             )}
             {trend && (
-              <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Typography
                   variant="caption"
                   sx={{ color: trend.value >= 0 ? 'success.main' : 'error.main', fontWeight: 700 }}
@@ -54,12 +54,12 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, subtitle, Icon, color
           </Box>
           <Box
             sx={{
-              width: 52, height: 52, borderRadius: 3,
+              width: 38, height: 38, borderRadius: 2,
               background: alpha(color, 0.15),
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}
           >
-            <Icon sx={{ color, fontSize: 26 }} />
+            <Icon sx={{ color, fontSize: 20 }} />
           </Box>
         </Box>
       </CardContent>

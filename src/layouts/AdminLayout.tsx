@@ -35,8 +35,8 @@ import ViewCarouselIcon from '@mui/icons-material/ViewCarousel';
 import { logout } from '../app/authSlice';
 import { useAuth } from '../hooks/useAuth';
 
-const DRAWER_WIDTH = 225;
-const DRAWER_COLLAPSED = 68;
+const DRAWER_WIDTH = 196;
+const DRAWER_COLLAPSED = 60;
 
 interface NavItem {
   label: string;
@@ -235,11 +235,11 @@ const DrawerContent: React.FC<DrawerContentProps> = ({
                   onClick={() => onNavigate(item.path)}
                   sx={{
                     mx: 0.5,
-                    mb: 0.35,
-                    borderRadius: 2,
-                    minHeight: 40,
-                    px: collapsed ? 1 : 1.75,
-                    py: 0.6,
+                    mb: 0.2,
+                    borderRadius: 1.5,
+                    minHeight: 33,
+                    px: collapsed ? 1 : 1.25,
+                    py: 0.35,
                     bgcolor: isActive ? alpha(theme.palette.primary.main, 0.12) : 'transparent',
                     color: isActive ? theme.palette.primary.main : theme.palette.text.secondary,
                     '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.08) },
@@ -249,8 +249,9 @@ const DrawerContent: React.FC<DrawerContentProps> = ({
                 >
                   <ListItemIcon
                     sx={{
-                      minWidth: collapsed ? 0 : 34,
+                      minWidth: collapsed ? 0 : 28,
                       color: isActive ? theme.palette.primary.main : theme.palette.text.secondary,
+                      '& .MuiSvgIcon-root': { fontSize: 18 },
                     }}
                   >
                     {item.badge ? (
@@ -259,7 +260,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({
                   </ListItemIcon>
                   {!collapsed && (
                     <ListItemText disableTypography>
-                      <Typography sx={{ fontWeight: isActive ? 700 : 500, fontSize: '0.84rem', color: 'inherit' }} noWrap>
+                      <Typography sx={{ fontWeight: isActive ? 700 : 500, fontSize: '0.78rem', color: 'inherit' }} noWrap>
                         {item.label}
                       </Typography>
                     </ListItemText>
@@ -412,7 +413,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onToggleTheme, isDark }) => {
       <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, transition: 'margin 0.25s' }}>
         {/* AppBar */}
         <AppBar position="sticky" elevation={0} color="default">
-          <Toolbar sx={{ gap: 1 }}>
+          <Toolbar variant="dense" sx={{ minHeight: 46, gap: 1 }}>
             <IconButton
               onClick={() => { setCollapsed((c) => !c); setMobileOpen((o) => !o); }}
               sx={{ color: 'text.secondary' }}
@@ -471,7 +472,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onToggleTheme, isDark }) => {
         </AppBar>
 
         {/* Page Content */}
-        <Box sx={{ flex: 1, px: { xs: 1.5, md: 2 }, py: { xs: 1.5, md: 2 }, overflowY: 'auto' }}>
+        <Box sx={{ flex: 1, px: { xs: 1.25, md: 1.75 }, py: { xs: 1, md: 1.25 }, overflowY: 'auto' }}>
           <Outlet />
         </Box>
       </Box>

@@ -226,21 +226,21 @@ const DeliveriesPage: React.FC = () => {
   const totalFailed = allDeliveries.filter(d => d.deliveryStatus === 'Failed').length;
 
   const columns: GridColDef[] = [
-    { field: 'orderNumber', headerName: 'Order #', flex: 0.85, minWidth: 88, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{p.value}</Typography> },
+    { field: 'orderNumber', headerName: 'Order #', flex: 0.8, minWidth: 74, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 11.5 }}>{p.value}</Typography> },
     {
-      field: 'customer', headerName: 'Customer', flex: 1.1, minWidth: 108,
+      field: 'customer', headerName: 'Customer', flex: 1.1, minWidth: 92,
       renderCell: (p) => (
         <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          <Typography sx={{ fontSize: 12, fontWeight: 600 }} noWrap>{p.value?.firstName} {p.value?.lastName}</Typography>
-          <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }} noWrap>{p.value?.mobileNumber}</Typography>
+          <Typography sx={{ fontSize: 11.5, fontWeight: 600 }} noWrap>{p.value?.firstName} {p.value?.lastName}</Typography>
+          <Typography sx={{ fontSize: 10, color: 'text.secondary' }} noWrap>{p.value?.mobileNumber}</Typography>
         </Box>
       ),
     },
     {
       field: 'clothesCount',
       headerName: 'Clothes',
-      flex: 0.6,
-      minWidth: 66,
+      flex: 0.55,
+      minWidth: 54,
       valueGetter: (_v: unknown, row: any) => {
         const items = row.order?.orderItems;
         if (Array.isArray(items) && items.length > 0) {
@@ -252,60 +252,60 @@ const DeliveriesPage: React.FC = () => {
         <Chip
           label={`🧺 ${p.value}`}
           size="small"
-          sx={{ fontWeight: 800, fontSize: 10.5, bgcolor: '#F3F4F6', color: '#1F2937' }}
+          sx={{ fontWeight: 800, fontSize: 10, bgcolor: '#F3F4F6', color: '#1F2937' }}
         />
       ),
     },
     {
       field: 'orderStatus',
       headerName: 'Order Status',
-      flex: 0.9,
-      minWidth: 96,
+      flex: 0.85,
+      minWidth: 82,
       valueGetter: (_v: unknown, row: any) => row.order?.orderStatus || '—',
       renderCell: (p) => (
         <Chip
           label={p.value}
           color={p.value === 'Delivered' ? 'success' : p.value === 'Out For Delivery' ? 'primary' : 'warning'}
           size="small"
-          sx={{ fontWeight: 700, fontSize: 10.5, height: 22 }}
+          sx={{ fontWeight: 700, fontSize: 10, height: 20 }}
         />
       ),
     },
     {
-      field: 'deliveryStatus', headerName: 'Delivery', flex: 0.85, minWidth: 92,
-      renderCell: (p) => <Chip label={p.value} color={deliveryColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 10.5 }} />,
+      field: 'deliveryStatus', headerName: 'Delivery', flex: 0.8, minWidth: 78,
+      renderCell: (p) => <Chip label={p.value} color={deliveryColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 10 }} />,
     },
     {
-      field: 'payment', headerName: 'Payment', flex: 1.0, minWidth: 108,
+      field: 'payment', headerName: 'Payment', flex: 0.95, minWidth: 92,
       renderCell: (p) => {
         const order = p.row.order;
-        if (!order) return <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>—</Typography>;
+        if (!order) return <Typography sx={{ fontSize: 10.5, color: 'text.disabled' }}>—</Typography>;
         const latestPayment = order.payments && order.payments.length > 0 ? order.payments[order.payments.length - 1] : null;
-        return renderPaymentChip(order.paymentStatus, latestPayment?.paymentMode, order.notes, { fontSize: 10.5 });
+        return renderPaymentChip(order.paymentStatus, latestPayment?.paymentMode, order.notes, { fontSize: 10 });
       },
     },
     {
-      field: 'deliveryEmployee', headerName: 'Delivery Boy', flex: 0.95, minWidth: 102,
+      field: 'deliveryEmployee', headerName: 'Delivery Boy', flex: 0.9, minWidth: 86,
       renderCell: (p) => p.value?.fullName ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden' }}>
-          <Avatar sx={{ width: 22, height: 22, fontSize: 10.5, bgcolor: '#F59E0B', fontWeight: 700, flexShrink: 0 }}>
+          <Avatar sx={{ width: 20, height: 20, fontSize: 10, bgcolor: '#F59E0B', fontWeight: 700, flexShrink: 0 }}>
             {p.value.fullName.charAt(0)}
           </Avatar>
-          <Typography sx={{ fontSize: 11.5 }} noWrap>{p.value.fullName}</Typography>
+          <Typography sx={{ fontSize: 11 }} noWrap>{p.value.fullName}</Typography>
         </Box>
-      ) : <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontStyle: 'italic' }}>Unassigned</Typography>,
+      ) : <Typography sx={{ fontSize: 11, color: 'text.secondary', fontStyle: 'italic' }}>Unassigned</Typography>,
     },
     {
-      field: 'customer_address', headerName: 'Address', flex: 1.15, minWidth: 110,
+      field: 'customer_address', headerName: 'Address', flex: 1.1, minWidth: 92,
       renderCell: (p) => {
         const c = p.row.customer;
         const addr = [c?.houseDetails, c?.address, c?.city].filter(Boolean).join(', ');
-        return <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap title={addr}>{addr || '—'}</Typography>;
+        return <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }} noWrap title={addr}>{addr || '—'}</Typography>;
       },
     },
-    { field: 'deliveryDate', headerName: 'Delivered At', flex: 0.75, minWidth: 82, renderCell: (p) => formatDate(p.value) },
+    { field: 'deliveryDate', headerName: 'Delivered At', flex: 0.7, minWidth: 70, renderCell: (p) => formatDate(p.value) },
     {
-      field: 'actions', headerName: 'Actions', width: 74, minWidth: 74, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 66, minWidth: 66, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Assign / Reassign Delivery Boy">

@@ -128,11 +128,11 @@ const PricingPage: React.FC = () => {
   });
 
   const productColumns: GridColDef[] = [
-    { field: 'emoji', headerName: '', width: 60, renderCell: (p) => <Typography sx={{ fontSize: 24 }}>{p.value}</Typography> },
-    { field: 'name', headerName: 'Product Name', flex: 1, renderCell: (p) => <Typography sx={{ fontWeight: 700 }}>{p.value}</Typography> },
-    { field: 'isActive', headerName: 'Status', width: 100, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
+    { field: 'emoji', headerName: '', width: 48, minWidth: 48, renderCell: (p) => <Typography sx={{ fontSize: 16 }}>{p.value}</Typography> },
+    { field: 'name', headerName: 'Product Name', flex: 1, minWidth: 140, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{p.value}</Typography> },
+    { field: 'isActive', headerName: 'Status', width: 90, minWidth: 90, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
     {
-      field: 'actions', headerName: 'Actions', width: 100, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 80, minWidth: 80, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditProduct(p.row); setProductName(p.row.name); setProductEmoji(p.row.emoji); setProductFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
