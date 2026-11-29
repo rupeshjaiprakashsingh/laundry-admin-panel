@@ -67,5 +67,39 @@ export const getTheme = (mode: PaletteMode) =>
           root: { borderColor: mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' },
         },
       },
-    },
+      // Compact DataGrid cell & header spacing so all columns and Action buttons fit on standard laptop screens without horizontal scrolling
+      MuiDataGrid: {
+        styleOverrides: {
+          root: {
+            '& .MuiDataGrid-cell': {
+              paddingLeft: 6,
+              paddingRight: 6,
+            },
+            '& .MuiDataGrid-columnHeader': {
+              paddingLeft: 6,
+              paddingRight: 6,
+            },
+            '& .MuiDataGrid-columnHeaderTitle': {
+              fontWeight: 700,
+              fontSize: '0.76rem',
+              lineHeight: 1.2,
+            },
+            '& .MuiDataGrid-cellCheckbox, & .MuiDataGrid-columnHeaderCheckbox': {
+              width: '38px !important',
+              minWidth: '38px !important',
+              maxWidth: '38px !important',
+              paddingLeft: 2,
+              paddingRight: 2,
+            },
+            '& .MuiDataGrid-cell[data-field="actions"], & .MuiDataGrid-columnHeader[data-field="actions"]': {
+              position: 'sticky',
+              right: 0,
+              zIndex: 2,
+              backgroundColor: mode === 'dark' ? '#1E293B' : '#FFFFFF',
+              boxShadow: mode === 'dark' ? '-2px 0 6px rgba(0,0,0,0.35)' : '-2px 0 6px rgba(15,23,42,0.05)',
+            },
+          },
+        },
+      },
+    } as any,
   });

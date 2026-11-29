@@ -146,7 +146,8 @@ const PricingPage: React.FC = () => {
     {
       field: 'service',
       headerName: 'Service',
-      width: 180,
+      flex: 1.1,
+      minWidth: 130,
       renderCell: (p) => {
         const sName = (p.value as Service)?.serviceName || '';
         const isPriority = sName.toLowerCase().includes('priority');
@@ -167,12 +168,12 @@ const PricingPage: React.FC = () => {
         return <Chip label={sName} color="primary" size="small" sx={{ fontWeight: 600 }} />;
       },
     },
-    { field: 'product', headerName: 'Product', width: 180, renderCell: (p) => <Typography>{(p.value as Product)?.emoji} {(p.value as Product)?.name}</Typography> },
-    { field: 'pincode', headerName: 'Pincode', width: 130, renderCell: (p) => <Chip label={p.value} size="small" color={p.value === 'DEFAULT' ? 'secondary' : 'default'} /> },
-    { field: 'price', headerName: 'Price', width: 120, renderCell: (p) => <Typography sx={{ fontWeight: 700, color: 'success.main' }}>{formatCurrency(p.value)}</Typography> },
-    { field: 'isActive', headerName: 'Status', width: 90, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
+    { field: 'product', headerName: 'Product', flex: 1.1, minWidth: 130, renderCell: (p) => <Typography>{(p.value as Product)?.emoji} {(p.value as Product)?.name}</Typography> },
+    { field: 'pincode', headerName: 'Pincode', flex: 0.8, minWidth: 96, renderCell: (p) => <Chip label={p.value} size="small" color={p.value === 'DEFAULT' ? 'secondary' : 'default'} /> },
+    { field: 'price', headerName: 'Price', flex: 0.7, minWidth: 85, renderCell: (p) => <Typography sx={{ fontWeight: 700, color: 'success.main' }}>{formatCurrency(p.value)}</Typography> },
+    { field: 'isActive', headerName: 'Status', flex: 0.65, minWidth: 78, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
     {
-      field: 'actions', headerName: 'Actions', width: 100, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 80, minWidth: 80, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditPrice(p.row); setNewPrice({ serviceId: p.row.serviceId, productId: p.row.productId, pincode: p.row.pincode, price: p.row.price }); setPriceFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>

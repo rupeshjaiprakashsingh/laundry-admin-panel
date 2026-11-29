@@ -91,14 +91,14 @@ const PickupsPage: React.FC = () => {
     }), [pickups, search, statusFilter]);
 
   const columns: GridColDef[] = [
-    { field: 'id', headerName: 'Pickup #', width: 85 },
+    { field: 'id', headerName: '#', width: 52, minWidth: 52 },
     {
-      field: 'order', headerName: 'Order #', width: 120,
+      field: 'order', headerName: 'Order #', flex: 0.85, minWidth: 88,
       renderCell: (p) => p.row.order?.orderNumber ? (
         <Chip
           label={p.row.order.orderNumber}
           size="small"
-          sx={{ fontWeight: 800, bgcolor: '#EEF2FF', color: '#4338CA', border: '1px solid #C7D2FE', fontSize: 11 }}
+          sx={{ fontWeight: 800, bgcolor: '#EEF2FF', color: '#4338CA', border: '1px solid #C7D2FE', fontSize: 10.5 }}
         />
       ) : (
         <Typography sx={{ fontSize: 11, color: 'text.disabled', fontStyle: 'italic' }}>Pending</Typography>
@@ -107,7 +107,8 @@ const PickupsPage: React.FC = () => {
     {
       field: 'clothesCount',
       headerName: 'Clothes',
-      width: 105,
+      flex: 0.65,
+      minWidth: 68,
       valueGetter: (_v: unknown, row: any) => {
         const items = row.order?.orderItems;
         if (Array.isArray(items) && items.length > 0) {
@@ -117,47 +118,48 @@ const PickupsPage: React.FC = () => {
       },
       renderCell: (p) => (
         <Chip
-          label={`🧺 ${p.value} pcs`}
+          label={`🧺 ${p.value}`}
           size="small"
-          sx={{ fontWeight: 800, fontSize: 11, bgcolor: '#F3F4F6', color: '#1F2937' }}
+          sx={{ fontWeight: 800, fontSize: 10.5, bgcolor: '#F3F4F6', color: '#1F2937' }}
         />
       ),
     },
     {
       field: 'orderStatus',
       headerName: 'Order Status',
-      width: 135,
+      flex: 0.9,
+      minWidth: 96,
       valueGetter: (_v: unknown, row: any) => row.order?.orderStatus || '—',
       renderCell: (p) => p.value !== '—' ? (
         <Chip
           label={p.value}
           color={orderStatusColors[p.value] ?? 'default'}
           size="small"
-          sx={{ fontWeight: 700, fontSize: 11, height: 22 }}
+          sx={{ fontWeight: 700, fontSize: 10.5, height: 22 }}
         />
       ) : (
         <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>—</Typography>
       ),
     },
     {
-      field: 'customer', headerName: 'Customer', flex: 1, minWidth: 150,
+      field: 'customer', headerName: 'Customer', flex: 1.1, minWidth: 108,
       renderCell: (p) => (
-        <Box>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{p.value?.firstName} {p.value?.lastName}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.value?.mobileNumber}</Typography>
+        <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 600 }} noWrap>{p.value?.firstName} {p.value?.lastName}</Typography>
+          <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }} noWrap>{p.value?.mobileNumber}</Typography>
         </Box>
       ),
     },
-    { field: 'pickupAddress', headerName: 'Address', flex: 1, minWidth: 170, renderCell: (p) => <Typography sx={{ fontSize: 12 }}>{p.value}</Typography> },
-    { field: 'pickupDate', headerName: 'Pickup Date', width: 115, renderCell: (p) => formatDate(p.value) },
-    { field: 'pickupTime', headerName: 'Time', width: 95 },
+    { field: 'pickupAddress', headerName: 'Address', flex: 1.2, minWidth: 112, renderCell: (p) => <Typography sx={{ fontSize: 11.5 }} noWrap title={p.value}>{p.value}</Typography> },
+    { field: 'pickupDate', headerName: 'Date', flex: 0.75, minWidth: 80, renderCell: (p) => formatDate(p.value) },
+    { field: 'pickupTime', headerName: 'Time', flex: 0.7, minWidth: 74, renderCell: (p) => <Typography sx={{ fontSize: 11.5 }} noWrap>{p.value}</Typography> },
     {
-      field: 'status', headerName: 'Pickup Status', width: 125,
-      renderCell: (p) => <Chip label={p.value} color={statusColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700 }} />,
+      field: 'status', headerName: 'Pickup', flex: 0.85, minWidth: 88,
+      renderCell: (p) => <Chip label={p.value} color={statusColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 10.5 }} />,
     },
-    { field: 'assignedEmployee', headerName: 'Assigned To', width: 135, renderCell: (p) => p.value?.fullName ?? <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Unassigned</Typography> },
+    { field: 'assignedEmployee', headerName: 'Assigned To', flex: 0.85, minWidth: 90, renderCell: (p) => p.value?.fullName ? <Typography sx={{ fontSize: 12 }} noWrap>{p.value.fullName}</Typography> : <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>Unassigned</Typography> },
     {
-      field: 'actions', headerName: 'Actions', width: 90, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 74, minWidth: 74, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Assign Employee">

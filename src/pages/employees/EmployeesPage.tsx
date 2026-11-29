@@ -138,23 +138,23 @@ const EmployeesPage: React.FC = () => {
     }), [employees, search, roleFilter]);
 
   const columns: GridColDef[] = [
-    { field: 'employeeCode', headerName: 'Code', width: 120, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 13, color: 'primary.main' }}>{p.value}</Typography> },
+    { field: 'employeeCode', headerName: 'Code', flex: 0.8, minWidth: 88, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12, color: 'primary.main' }}>{p.value}</Typography> },
     {
-      field: 'fullName', headerName: 'Name', flex: 1, minWidth: 180,
+      field: 'fullName', headerName: 'Name', flex: 1.35, minWidth: 135,
       renderCell: (p) => (
-        <Box>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{p.value}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.row.email}</Typography>
+        <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 600 }} noWrap>{p.value}</Typography>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>{p.row.email}</Typography>
         </Box>
       ),
     },
-    { field: 'mobileNumber', headerName: 'Mobile', width: 140 },
-    { field: 'role', headerName: 'Role', width: 150, renderCell: (p) => <Chip label={p.value} color={roleColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700 }} /> },
-    { field: 'branch', headerName: 'Branch', width: 140, renderCell: (p) => (p.value as { branchName?: string })?.branchName ?? '-' },
-    { field: 'isActive', headerName: 'Status', width: 90, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
-    { field: 'createdDate', headerName: 'Joined', width: 110, renderCell: (p) => formatDate(p.value) },
+    { field: 'mobileNumber', headerName: 'Mobile', flex: 0.9, minWidth: 102 },
+    { field: 'role', headerName: 'Role', flex: 0.9, minWidth: 105, renderCell: (p) => <Chip label={p.value} color={roleColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 11 }} /> },
+    { field: 'branch', headerName: 'Branch', flex: 0.9, minWidth: 100, renderCell: (p) => (p.value as { branchName?: string })?.branchName ?? '-' },
+    { field: 'isActive', headerName: 'Status', flex: 0.65, minWidth: 74, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" sx={{ fontSize: 11 }} /> },
+    { field: 'createdDate', headerName: 'Joined', flex: 0.75, minWidth: 85, renderCell: (p) => formatDate(p.value) },
     {
-      field: 'actions', headerName: 'Actions', width: 100, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 78, minWidth: 78, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit Info, Email & Password"><IconButton size="small" onClick={() => openEditDialog(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>

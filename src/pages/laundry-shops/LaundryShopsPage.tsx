@@ -133,37 +133,37 @@ const LaundryShopsPage: React.FC = () => {
 
   const columns: GridColDef[] = [
     {
-      field: 'shopName', headerName: 'Shop', flex: 1, minWidth: 200,
+      field: 'shopName', headerName: 'Shop', flex: 1.35, minWidth: 150,
       renderCell: (p) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main', fontSize: 14, fontWeight: 700 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden' }}>
+          <Avatar sx={{ width: 30, height: 30, bgcolor: 'primary.main', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             <StoreIcon fontSize="small" />
           </Avatar>
-          <Box>
-            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{p.row.shopName}</Typography>
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.row.shopCode}</Typography>
+          <Box sx={{ overflow: 'hidden' }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 700 }} noWrap>{p.row.shopName}</Typography>
+            <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>{p.row.shopCode}</Typography>
           </Box>
         </Box>
       ),
     },
     {
-      field: 'pincode', headerName: 'Location', width: 180,
+      field: 'pincode', headerName: 'Location', flex: 1.0, minWidth: 115,
       renderCell: (p) => (
-        <Box>
-          <Typography sx={{ fontSize: 13 }}>{p.row.city ?? '—'}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>PIN: {p.row.pincode ?? '—'}</Typography>
+        <Box sx={{ overflow: 'hidden' }}>
+          <Typography sx={{ fontSize: 12.5 }} noWrap>{p.row.city ?? '—'}</Typography>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>PIN: {p.row.pincode ?? '—'}</Typography>
         </Box>
       ),
     },
-    { field: 'contactNumber', headerName: 'Contact', width: 140, renderCell: (p) => <Typography sx={{ fontSize: 13 }}>{p.value ?? '—'}</Typography> },
+    { field: 'contactNumber', headerName: 'Contact', flex: 0.9, minWidth: 105, renderCell: (p) => <Typography sx={{ fontSize: 12.5 }} noWrap>{p.value ?? '—'}</Typography> },
     {
-      field: 'totalOrders', headerName: 'Total Orders', width: 120,
+      field: 'totalOrders', headerName: 'Total Orders', flex: 0.75, minWidth: 88,
       renderCell: (p) => (
         <Chip label={p.value ?? 0} size="small" color="primary" sx={{ fontWeight: 700 }} />
       ),
     },
     {
-      field: 'activeOrders', headerName: 'Active', width: 100,
+      field: 'activeOrders', headerName: 'Active', flex: 0.65, minWidth: 74,
       renderCell: (p) => (
         <Chip
           label={p.value ?? 0}
@@ -174,7 +174,7 @@ const LaundryShopsPage: React.FC = () => {
       ),
     },
     {
-      field: 'capacity', headerName: 'Capacity', width: 130,
+      field: 'capacity', headerName: 'Capacity', flex: 0.85, minWidth: 96,
       renderCell: (p) => {
         const active = p.row.activeOrders ?? 0;
         const cap = p.row.capacity;
@@ -189,13 +189,13 @@ const LaundryShopsPage: React.FC = () => {
       },
     },
     {
-      field: 'isActive', headerName: 'Status', width: 100,
+      field: 'isActive', headerName: 'Status', flex: 0.65, minWidth: 78,
       renderCell: (p) => (
-        <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" sx={{ fontWeight: 700 }} />
+        <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" sx={{ fontWeight: 700, fontSize: 11 }} />
       ),
     },
     {
-      field: 'actions', headerName: 'Actions', width: 120, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 96, minWidth: 96, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="View Details"><IconButton size="small" onClick={() => setDetailShopId(p.row.id)}><VisibilityIcon fontSize="small" /></IconButton></Tooltip>

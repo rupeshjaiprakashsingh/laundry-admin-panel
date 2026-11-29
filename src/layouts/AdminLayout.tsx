@@ -35,8 +35,8 @@ import ViewCarouselIcon from '@mui/icons-material/ViewCarousel';
 import { logout } from '../app/authSlice';
 import { useAuth } from '../hooks/useAuth';
 
-const DRAWER_WIDTH = 260;
-const DRAWER_COLLAPSED = 72;
+const DRAWER_WIDTH = 225;
+const DRAWER_COLLAPSED = 68;
 
 interface NavItem {
   label: string;
@@ -471,7 +471,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onToggleTheme, isDark }) => {
         </AppBar>
 
         {/* Page Content */}
-        <Box sx={{ flex: 1, p: { xs: 2, md: 3 }, overflowY: 'auto' }}>
+        <Box sx={{ flex: 1, px: { xs: 1.5, md: 2 }, py: { xs: 1.5, md: 2 }, overflowY: 'auto' }}>
           <Outlet />
         </Box>
       </Box>

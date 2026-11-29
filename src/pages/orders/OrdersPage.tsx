@@ -228,7 +228,8 @@ const OrdersPage: React.FC = () => {
     {
       field: 'orderNumber',
       headerName: 'Order #',
-      width: 120,
+      flex: 0.85,
+      minWidth: 86,
       renderCell: (p) => {
         const isPriority = p.row.orderItems?.some((item: any) =>
           (item.service?.serviceName || '').toLowerCase().includes('priority') ||
@@ -237,7 +238,7 @@ const OrdersPage: React.FC = () => {
 
         return (
           <Box>
-            <Typography sx={{ fontWeight: 700, fontSize: 12.5 }}>{p.value}</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{p.value}</Typography>
             {isPriority && (
               <Chip
                 label="⚡ Priority"
@@ -259,23 +260,25 @@ const OrdersPage: React.FC = () => {
     },
     {
       field: 'customerCode',
-      headerName: 'Customer Code',
-      width: 115,
+      headerName: 'Code',
+      flex: 0.85,
+      minWidth: 92,
       valueGetter: (_v: unknown, row: Order) => row.customer?.customerCode || '-',
       renderCell: (p) => (
         <Typography
           sx={{
             fontWeight: 700,
-            fontSize: 11.5,
+            fontSize: 11,
             color: 'primary.main',
             bgcolor: (t) => t.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.15)' : '#EEF2FF',
             border: '1px solid',
             borderColor: (t) => t.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.3)' : '#C7D2FE',
-            px: 0.8,
+            px: 0.65,
             py: 0.2,
             borderRadius: 1,
             display: 'inline-block',
             lineHeight: 1.3,
+            whiteSpace: 'nowrap',
           }}
         >
           {p.value}
@@ -285,14 +288,14 @@ const OrdersPage: React.FC = () => {
     {
       field: 'customer',
       headerName: 'Customer',
-      flex: 1,
-      minWidth: 130,
+      flex: 1.15,
+      minWidth: 108,
       renderCell: (p) => (
         <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          <Typography sx={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {p.row.customer?.firstName} {p.row.customer?.lastName}
           </Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 1.2 }}>
+          <Typography sx={{ fontSize: 10.5, color: 'text.secondary', lineHeight: 1.2 }}>
             {p.row.customer?.mobileNumber}
           </Typography>
         </Box>
@@ -301,37 +304,41 @@ const OrdersPage: React.FC = () => {
     {
       field: 'createdDate',
       headerName: 'Date',
-      width: 92,
-      renderCell: (p) => <Typography sx={{ fontSize: 12 }}>{formatDate(p.value)}</Typography>,
+      flex: 0.7,
+      minWidth: 78,
+      renderCell: (p) => <Typography sx={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>{formatDate(p.value)}</Typography>,
     },
     {
       field: 'orderStatus',
       headerName: 'Status',
-      width: 135,
-      renderCell: (p) => <Chip label={p.value} color={statusColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 11, height: 22 }} />,
+      flex: 0.95,
+      minWidth: 102,
+      renderCell: (p) => <Chip label={p.value} color={statusColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 10.5, height: 22 }} />,
     },
     {
       field: 'paymentStatus',
       headerName: 'Payment',
-      width: 135,
+      flex: 1.0,
+      minWidth: 108,
       renderCell: (p) => {
         const row = p.row;
         const latestPayment = row.payments && row.payments.length > 0 ? row.payments[row.payments.length - 1] : null;
-        return renderPaymentChip(row.paymentStatus, latestPayment?.paymentMode, row.notes);
+        return renderPaymentChip(row.paymentStatus, latestPayment?.paymentMode, row.notes, { fontSize: 10.5 });
       },
     },
     {
       field: 'laundryShop',
       headerName: 'Laundry Shop',
-      width: 125,
+      flex: 0.9,
+      minWidth: 96,
       renderCell: (p) => p.row.laundryShop ? (
         <Chip
-          icon={<StoreIcon sx={{ fontSize: '13px !important' }} />}
+          icon={<StoreIcon sx={{ fontSize: '12px !important' }} />}
           label={p.row.laundryShop.shopName}
           size="small"
           color="primary"
           variant="outlined"
-          sx={{ fontWeight: 600, maxWidth: 115, fontSize: 10.5, height: 22 }}
+          sx={{ fontWeight: 600, maxWidth: '100%', fontSize: 10.5, height: 22 }}
         />
       ) : (
         <Typography sx={{ fontSize: 11, color: 'text.disabled', fontStyle: 'italic' }}>Not assigned</Typography>
@@ -340,7 +347,8 @@ const OrdersPage: React.FC = () => {
     {
       field: 'totalClothes',
       headerName: 'Clothes',
-      width: 85,
+      flex: 0.55,
+      minWidth: 60,
       valueGetter: (_v: unknown, row: Order) => {
         if (Array.isArray(row.orderItems) && row.orderItems.length > 0) {
           return row.orderItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
@@ -351,39 +359,42 @@ const OrdersPage: React.FC = () => {
         <Chip
           label={`🧺 ${p.value}`}
           size="small"
-          sx={{ fontWeight: 800, fontSize: 11, height: 21, bgcolor: 'action.hover' }}
+          sx={{ fontWeight: 800, fontSize: 10.5, height: 21, bgcolor: 'action.hover' }}
         />
       ),
     },
     {
       field: 'netAmount',
       headerName: 'Amount',
-      width: 85,
-      renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12.5, color: 'success.main' }}>{formatCurrency(p.value)}</Typography>,
+      flex: 0.65,
+      minWidth: 68,
+      renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12, color: 'success.main', whiteSpace: 'nowrap' }}>{formatCurrency(p.value)}</Typography>,
     },
     {
       field: 'actions',
       headerName: 'Actions',
-      width: 105,
+      width: 90,
+      minWidth: 90,
       sortable: false,
       renderCell: (p) => (
         <Stack direction="row" spacing={0}>
-          <Tooltip title="View Details"><IconButton size="small" onClick={() => setSelectedOrder(p.row)}><VisibilityIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
-          <Tooltip title="Update Status"><IconButton size="small" onClick={() => {
+          <Tooltip title="View Details"><IconButton size="small" sx={{ p: 0.5 }} onClick={() => setSelectedOrder(p.row)}><VisibilityIcon sx={{ fontSize: 17 }} /></IconButton></Tooltip>
+          <Tooltip title="Update Status"><IconButton size="small" sx={{ p: 0.5 }} onClick={() => {
             setEditOrder(p.row);
             setNewStatus(p.row.orderStatus);
             setNewPayment(p.row.paymentStatus);
             const lastPayment = p.row.payments && p.row.payments.length > 0 ? p.row.payments[p.row.payments.length - 1] : null;
             const { resolvedMode } = resolvePaymentInfo(p.row.paymentStatus, lastPayment?.paymentMode, p.row.notes);
             setNewPaymentMode(resolvedMode === 'Pending' ? 'Cash' : resolvedMode);
-          }}><EditIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
+          }}><EditIcon sx={{ fontSize: 17 }} /></IconButton></Tooltip>
           <Tooltip title="Send Real-Time Notification / Message to Customer">
             <IconButton
               size="small"
               color="primary"
+              sx={{ p: 0.5 }}
               onClick={() => openMessageDialog(p.row)}
             >
-              <ChatIcon sx={{ fontSize: 17 }} />
+              <ChatIcon sx={{ fontSize: 16 }} />
             </IconButton>
           </Tooltip>
         </Stack>

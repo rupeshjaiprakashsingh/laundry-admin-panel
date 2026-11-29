@@ -114,20 +114,20 @@ const PaymentsPage: React.FC = () => {
 
   const columns: GridColDef[] = [
     {
-      field: 'orderNumber', headerName: 'Order #', width: 130,
-      renderCell: (p) => <Typography sx={{ fontWeight: 800, fontSize: 13 }}>{p.value}</Typography>,
+      field: 'orderNumber', headerName: 'Order #', flex: 0.85, minWidth: 96,
+      renderCell: (p) => <Typography sx={{ fontWeight: 800, fontSize: 12.5 }}>{p.value}</Typography>,
     },
     {
-      field: 'customerName', headerName: 'Customer', flex: 1, minWidth: 160,
+      field: 'customerName', headerName: 'Customer', flex: 1.25, minWidth: 130,
       renderCell: (p) => (
-        <Box>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{p.value}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.row.customerPhone}</Typography>
+        <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 600 }} noWrap>{p.value}</Typography>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>{p.row.customerPhone}</Typography>
         </Box>
       ),
     },
     {
-      field: 'paymentMode', headerName: 'Payment Mode', width: 170,
+      field: 'paymentMode', headerName: 'Payment Mode', flex: 1.1, minWidth: 130,
       renderCell: (p) => {
         const mode = modeColors[p.value] || modeColors.Pending;
         return (
@@ -136,7 +136,7 @@ const PaymentsPage: React.FC = () => {
             size="small"
             sx={{
               fontWeight: 800,
-              fontSize: 11,
+              fontSize: 10.5,
               bgcolor: mode.bg || '#F3F4F6',
               color: mode.text || '#374151',
               border: `1px solid ${mode.border || '#E5E7EB'}`,
@@ -146,34 +146,34 @@ const PaymentsPage: React.FC = () => {
       },
     },
     {
-      field: 'paymentStatus', headerName: 'Status', width: 120,
+      field: 'paymentStatus', headerName: 'Status', flex: 0.75, minWidth: 85,
       renderCell: (p) => (
         <Chip
           label={p.value}
           color={p.value === 'Paid' ? 'success' : 'warning'}
           size="small"
-          sx={{ fontWeight: 800, fontSize: 11 }}
+          sx={{ fontWeight: 800, fontSize: 10.5 }}
         />
       ),
     },
     {
-      field: 'amount', headerName: 'Net Amount', width: 130,
+      field: 'amount', headerName: 'Net Amount', flex: 0.8, minWidth: 92,
       renderCell: (p) => (
-        <Typography sx={{ fontWeight: 800, color: 'success.main', fontSize: 13 }}>
+        <Typography sx={{ fontWeight: 800, color: 'success.main', fontSize: 12.5 }}>
           {formatCurrency(p.value)}
         </Typography>
       ),
     },
     {
-      field: 'paidDate', headerName: 'Date / Time', width: 180,
+      field: 'paidDate', headerName: 'Date / Time', flex: 1.0, minWidth: 125,
       renderCell: (p) => (
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }} noWrap>
           {formatDateTime(p.value)}
         </Typography>
       ),
     },
     {
-      field: 'actions', headerName: 'Actions', width: 90, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 72, minWidth: 72, sortable: false,
       renderCell: (p) => (
         <Tooltip title="Update Payment">
           <IconButton
