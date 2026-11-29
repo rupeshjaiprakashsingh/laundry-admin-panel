@@ -14,14 +14,21 @@ import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { getEmployees, deleteEmployee, updateEmployee } from '../../api/employees';
+import { getEmployees, deleteEmployee, updateEmployee, type UpdateEmployeePayload } from '../../api/employees';
 import { registerEmployee } from '../../api/auth';
 import { getBranches } from '../../api/branches';
 import { formatDate } from '../../utils/export';
 import type { Employee } from '../../types';
 import { usePermission } from '../../hooks/useAuth';
+import {
+  toEditEmployeeFormState,
+  validateAndBuildEmployeeUpdatePayload,
+  type EditEmployeeFormState,
+} from './employeeUpdateHelper';
 
 const roleColors: Record<string, 'default' | 'primary' | 'secondary' | 'warning' | 'info'> = {
   SuperAdmin: 'primary', BranchManager: 'secondary', Employee: 'info', DeliveryBoy: 'warning',
@@ -46,7 +53,9 @@ const EmployeesPage: React.FC = () => {
   const [createOpen, setCreateOpen] = useState(false);
   const [defaultRole, setDefaultRole] = useState<'Employee' | 'DeliveryBoy'>('Employee');
   const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [editEmployee, setEditEmployee] = useState<Employee | null>(null);
+  const [editForm, setEditForm] = useState<EditEmployeeFormState | null>(null);
+  const [editValidationError, setEditValidationError] = useState<string | null>(null);
+  const [showEditPassword, setShowEditPassword] = useState(false);
 
   const { data: employees = [], isLoading, error } = useQuery({ queryKey: ['employees'], queryFn: getEmployees });
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: getBranches });
@@ -84,9 +93,38 @@ const EmployeesPage: React.FC = () => {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['employees'] }); setDeleteId(null); },
   });
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<Employee> }) => updateEmployee(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['employees'] }); setEditEmployee(null); },
+    mutationFn: ({ id, data }: { id: number; data: UpdateEmployeePayload }) => updateEmployee(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employees'] });
+      setEditForm(null);
+      setEditValidationError(null);
+      setShowEditPassword(false);
+    },
   });
+
+  const openEditDialog = (emp: Employee) => {
+    updateMutation.reset();
+    setEditValidationError(null);
+    setShowEditPassword(false);
+    setEditForm(toEditEmployeeFormState(emp));
+  };
+
+  const closeEditDialog = () => {
+    setEditForm(null);
+    setEditValidationError(null);
+    setShowEditPassword(false);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editForm) return;
+    const validation = validateAndBuildEmployeeUpdatePayload(editForm);
+    if (!validation.valid || !validation.payload) {
+      setEditValidationError(validation.error || 'Please check the details and try again.');
+      return;
+    }
+    setEditValidationError(null);
+    updateMutation.mutate({ id: editForm.id, data: validation.payload });
+  };
 
   const { register, handleSubmit, control, reset, formState: { errors } } = useForm<CreateForm>({
     resolver: zodResolver(createSchema), defaultValues: { role: 'Employee' },
@@ -119,7 +157,7 @@ const EmployeesPage: React.FC = () => {
       field: 'actions', headerName: 'Actions', width: 100, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
-          <Tooltip title="Edit"><IconButton size="small" onClick={() => setEditEmployee(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+          <Tooltip title="Edit Info, Email & Password"><IconButton size="small" onClick={() => openEditDialog(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
           {isSuperAdmin && (
             <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
           )}
@@ -229,30 +267,144 @@ const EmployeesPage: React.FC = () => {
         </form>
       </Dialog>
 
-      {/* Edit Employee Dialog */}
-      <Dialog open={!!editEmployee} onClose={() => setEditEmployee(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Edit Employee</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField label="Full Name" size="small" fullWidth value={editEmployee?.fullName ?? ''}
-              onChange={(e) => setEditEmployee((prev) => prev ? { ...prev, fullName: e.target.value } : null)} />
-            <TextField label="Mobile" size="small" fullWidth value={editEmployee?.mobileNumber ?? ''}
-              onChange={(e) => setEditEmployee((prev) => prev ? { ...prev, mobileNumber: e.target.value } : null)} />
-            <FormControl size="small" fullWidth>
-              <InputLabel>Status</InputLabel>
-              <Select value={editEmployee?.isActive ? 'true' : 'false'} label="Status"
-                onChange={(e) => setEditEmployee((prev) => prev ? { ...prev, isActive: e.target.value === 'true' } : null)}>
-                <MenuItem value="true">Active</MenuItem>
-                <MenuItem value="false">Inactive</MenuItem>
-              </Select>
-            </FormControl>
+      {/* Edit Employee Dialog (Basic Info, Email & Password) */}
+      <Dialog open={!!editForm} onClose={closeEditDialog} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontWeight: 700 }}>Edit Employee / User</Typography>
+            {editForm?.employeeCode && (
+              <Chip label={editForm.employeeCode} size="small" color="primary" variant="outlined" sx={{ fontWeight: 700 }} />
+            )}
           </Stack>
+        </DialogTitle>
+        <DialogContent>
+          {(editValidationError || updateMutation.isError) && (
+            <Alert severity="error" sx={{ mb: 2, mt: 0.5 }}>
+              {editValidationError
+                ? editValidationError
+                : (updateMutation.error as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message
+                  ? Array.isArray((updateMutation.error as { response?: { data?: { message?: string | string[] } } }).response?.data?.message)
+                    ? ((updateMutation.error as { response?: { data?: { message?: string[] } } }).response?.data?.message ?? []).join(', ')
+                    : (updateMutation.error as { response?: { data?: { message?: string } } }).response?.data?.message
+                  : (updateMutation.error as Error)?.message || 'Failed to update employee details.'}
+            </Alert>
+          )}
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Full Name"
+                size="small"
+                fullWidth
+                value={editForm?.fullName ?? ''}
+                onChange={(e) => setEditForm((prev) => prev ? { ...prev, fullName: e.target.value } : null)}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Email Address"
+                type="email"
+                size="small"
+                fullWidth
+                value={editForm?.email ?? ''}
+                onChange={(e) => setEditForm((prev) => prev ? { ...prev, email: e.target.value } : null)}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Mobile Number"
+                size="small"
+                fullWidth
+                value={editForm?.mobileNumber ?? ''}
+                onChange={(e) => setEditForm((prev) => prev ? { ...prev, mobileNumber: e.target.value } : null)}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Role</InputLabel>
+                <Select
+                  value={editForm?.role ?? 'Employee'}
+                  label="Role"
+                  onChange={(e) => setEditForm((prev) => prev ? { ...prev, role: e.target.value as Employee['role'] } : null)}
+                >
+                  {['SuperAdmin', 'BranchManager', 'Employee', 'DeliveryBoy'].map((r) => (
+                    <MenuItem key={r} value={r}>{r}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Branch</InputLabel>
+                <Select
+                  value={editForm?.branchId ? String(editForm.branchId) : ''}
+                  label="Branch"
+                  onChange={(e) =>
+                    setEditForm((prev) =>
+                      prev
+                        ? { ...prev, branchId: e.target.value ? Number(e.target.value) : '' }
+                        : null,
+                    )
+                  }
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {branches.map((b) => (
+                    <MenuItem key={b.id} value={String(b.id)}>{b.branchName}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Status</InputLabel>
+                <Select
+                  value={editForm?.isActive ? 'true' : 'false'}
+                  label="Status"
+                  onChange={(e) => setEditForm((prev) => prev ? { ...prev, isActive: e.target.value === 'true' } : null)}
+                >
+                  <MenuItem value="true">Active</MenuItem>
+                  <MenuItem value="false">Inactive</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                label="New Password (Optional)"
+                type={showEditPassword ? 'text' : 'password'}
+                size="small"
+                fullWidth
+                placeholder="Enter new password to change/reset"
+                helperText="Leave blank to keep existing password (minimum 6 characters to change)"
+                value={editForm?.newPassword ?? ''}
+                onChange={(e) => setEditForm((prev) => prev ? { ...prev, newPassword: e.target.value } : null)}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          size="small"
+                          edge="end"
+                          onClick={() => setShowEditPassword((s) => !s)}
+                          aria-label="Toggle password visibility"
+                        >
+                          {showEditPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+            </Grid>
+          </Grid>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditEmployee(null)}>Cancel</Button>
-          <Button variant="contained" disabled={updateMutation.isPending}
-            onClick={() => editEmployee && updateMutation.mutate({ id: editEmployee.id, data: { fullName: editEmployee.fullName, mobileNumber: editEmployee.mobileNumber, isActive: editEmployee.isActive } })}>
-            Save
+          <Button onClick={closeEditDialog}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={updateMutation.isPending}
+            startIcon={updateMutation.isPending ? <CircularProgress size={16} color="inherit" /> : undefined}
+            onClick={handleSaveEdit}
+          >
+            Save Changes
           </Button>
         </DialogActions>
       </Dialog>
