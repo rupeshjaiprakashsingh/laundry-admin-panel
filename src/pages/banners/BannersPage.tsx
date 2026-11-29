@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Box, Card, CardMedia, CardContent, CardActions, Typography, IconButton, Tooltip, Chip, Button, Grid,
+  Box, Card, CardContent, CardActions, Typography, IconButton, Tooltip, Chip, Button, Grid,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   Alert, Stack, Switch, FormControlLabel, CircularProgress,
   Snackbar,
@@ -10,36 +10,171 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import PageHeader from '../../components/PageHeader';
 import { getBanners, createBanner, updateBanner, deleteBanner, uploadBannerImage, resolveImageUrl } from '../../api/banners';
 import type { Banner } from '../../types';
+import {
+  buildSwappedBannerOrders,
+  compressImageFileToDataUrl,
+  formatOrdinalPosition,
+  normalizeBannerImageUrl,
+  sortBannersByDisplayOrder,
+} from './bannerHelper';
 
-const emptyBanner = {
+interface BannerFormState {
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+const emptyBanner: BannerFormState = {
   title: '',
+  subtitle: '',
   imageUrl: '',
+  displayOrder: 1,
   isActive: true,
+};
+
+/**
+ * Renders the realistic Mobile/Web App Banner preview with background image + dark overlay + text on image.
+ */
+const BannerVisualPreview: React.FC<{
+  imageUrl?: string;
+  title?: string;
+  subtitle?: string;
+  height?: number;
+}> = ({ imageUrl, title, subtitle, height = 165 }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedSrc = resolveImageUrl(imageUrl);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  return (
+    <Box
+      sx={{
+        position: 'relative',
+        height,
+        width: '100%',
+        overflow: 'hidden',
+        background: 'linear-gradient(135deg, #1E3A8A 0%, #3730A3 50%, #4F46E5 100%)',
+        display: 'flex',
+        alignItems: 'center',
+      }}
+    >
+      {resolvedSrc && !imgFailed && (
+        <Box
+          component="img"
+          src={resolvedSrc}
+          alt={title || 'Banner'}
+          onError={() => setImgFailed(true)}
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+          }}
+        />
+      )}
+
+      {/* Dark readable gradient overlay for text on image (matches Android item_banner.xml) */}
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
+          background:
+            resolvedSrc && !imgFailed
+              ? 'linear-gradient(90deg, rgba(15,23,42,0.72) 0%, rgba(15,23,42,0.45) 65%, rgba(15,23,42,0.25) 100%)'
+              : 'transparent',
+          px: 2.25,
+          py: 2,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+        }}
+      >
+        {title && (
+          <Typography
+            sx={{
+              color: '#FFFFFF',
+              fontWeight: 800,
+              fontSize: '0.98rem',
+              lineHeight: 1.3,
+              textShadow: '0 2px 6px rgba(0,0,0,0.65)',
+              display: '-webkit-box',
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {title}
+          </Typography>
+        )}
+        {subtitle && (
+          <Typography
+            sx={{
+              color: 'rgba(255,255,255,0.92)',
+              fontWeight: 500,
+              fontSize: '0.78rem',
+              lineHeight: 1.3,
+              mt: 0.6,
+              textShadow: '0 1px 4px rgba(0,0,0,0.65)',
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {subtitle}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
 };
 
 const BannersPage: React.FC = () => {
   const qc = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
   const [editBannerData, setEditBannerData] = useState<Banner | null>(null);
-  const [form, setForm] = useState({ ...emptyBanner });
+  const [form, setForm] = useState<BannerFormState>({ ...emptyBanner });
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [snack, setSnack] = useState<{ open: boolean; msg: string; severity: 'success' | 'error' }>({ open: false, msg: '', severity: 'success' });
+  const [isReordering, setIsReordering] = useState(false);
+  const [snack, setSnack] = useState<{ open: boolean; msg: string; severity: 'success' | 'error' }>({
+    open: false,
+    msg: '',
+    severity: 'success',
+  });
 
-  const { data: banners = [], isLoading, error } = useQuery({ queryKey: ['banners'], queryFn: getBanners });
+  const { data: rawBanners = [], isLoading, error } = useQuery({ queryKey: ['banners'], queryFn: getBanners });
+
+  const sortedBanners = useMemo(() => {
+    const normalized = rawBanners.map((b, idx) => ({
+      ...b,
+      displayOrder: b.displayOrder && Number(b.displayOrder) > 0 ? Number(b.displayOrder) : idx + 1,
+    }));
+    return sortBannersByDisplayOrder(normalized);
+  }, [rawBanners]);
 
   const createMutation = useMutation({
-    mutationFn: (data: typeof emptyBanner) => createBanner(data),
+    mutationFn: (data: Partial<Banner>) => createBanner(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['banners'] });
       setFormOpen(false);
       setForm({ ...emptyBanner });
       setSnack({ open: true, msg: 'Banner created successfully!', severity: 'success' });
     },
-    onError: (e: any) => setSnack({ open: true, msg: e?.response?.data?.message || 'Create failed', severity: 'error' }),
+    onError: (e: any) =>
+      setSnack({ open: true, msg: e?.response?.data?.message || 'Create failed', severity: 'error' }),
   });
 
   const updateMutation = useMutation({
@@ -50,7 +185,8 @@ const BannersPage: React.FC = () => {
       setEditBannerData(null);
       setSnack({ open: true, msg: 'Banner updated successfully!', severity: 'success' });
     },
-    onError: (e: any) => setSnack({ open: true, msg: e?.response?.data?.message || 'Update failed', severity: 'error' }),
+    onError: (e: any) =>
+      setSnack({ open: true, msg: e?.response?.data?.message || 'Update failed', severity: 'error' }),
   });
 
   const deleteMutation = useMutation({
@@ -68,15 +204,20 @@ const BannersPage: React.FC = () => {
 
   const openCreate = () => {
     setEditBannerData(null);
-    setForm({ ...emptyBanner });
+    setForm({
+      ...emptyBanner,
+      displayOrder: sortedBanners.length + 1,
+    });
     setFormOpen(true);
   };
 
-  const openEdit = (b: Banner) => {
+  const openEdit = (b: Banner, index: number) => {
     setEditBannerData(b);
     setForm({
-      title: b.title,
-      imageUrl: b.imageUrl,
+      title: b.title || '',
+      subtitle: b.subtitle || '',
+      imageUrl: normalizeBannerImageUrl(b.imageUrl),
+      displayOrder: b.displayOrder && Number(b.displayOrder) > 0 ? Number(b.displayOrder) : index + 1,
       isActive: b.isActive,
     });
     setFormOpen(true);
@@ -86,37 +227,69 @@ const BannersPage: React.FC = () => {
     updateMutation.mutate({ id: b.id, data: { isActive: !b.isActive } });
   };
 
+  const handleMoveBanner = async (fromIndex: number, toIndex: number) => {
+    const updates = buildSwappedBannerOrders(sortedBanners, fromIndex, toIndex);
+    if (updates.length === 0) return;
+    setIsReordering(true);
+    try {
+      await Promise.all(updates.map((u) => updateBanner(u.id, { displayOrder: u.displayOrder })));
+      await qc.invalidateQueries({ queryKey: ['banners'] });
+      setSnack({
+        open: true,
+        msg: `Banner display order updated (#${toIndex + 1})!`,
+        severity: 'success',
+      });
+    } catch (e: any) {
+      setSnack({
+        open: true,
+        msg: e?.response?.data?.message || 'Failed to reorder banners',
+        severity: 'error',
+      });
+    } finally {
+      setIsReordering(false);
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploading(true);
     try {
-      const res = await uploadBannerImage(file);
-      if (res?.imageUrl) {
-        setForm((prev) => ({ ...prev, imageUrl: res.imageUrl }));
-        setSnack({ open: true, msg: 'Banner image uploaded successfully!', severity: 'success' });
-      }
-    } catch (err: any) {
-      // Fallback to FileReader data URL if server upload fails
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        if (evt.target?.result) {
-          setForm((prev) => ({ ...prev, imageUrl: evt.target!.result as string }));
-          setSnack({ open: true, msg: 'Banner image converted to base64!', severity: 'success' });
+      // First compress in browser to a crisp, persistent data URL (< ~150KB)
+      const compressedDataUrl = await compressImageFileToDataUrl(file);
+      try {
+        const res = await uploadBannerImage(file);
+        if (res?.imageUrl && res.imageUrl.startsWith('data:image/')) {
+          setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+        } else {
+          // Prefer compressedDataUrl so it survives DigitalOcean ephemeral container restarts
+          setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
         }
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+      }
+      setSnack({ open: true, msg: 'Banner image uploaded and ready!', severity: 'success' });
+    } catch {
+      setSnack({ open: true, msg: 'Could not read image file. Please try another image.', severity: 'error' });
     } finally {
       setIsUploading(false);
+      e.target.value = '';
     }
   };
 
   const handleSubmit = () => {
     if (!form.title.trim() || !form.imageUrl.trim()) return;
+    const payload: Partial<Banner> = {
+      title: form.title.trim(),
+      subtitle: form.subtitle.trim(),
+      imageUrl: normalizeBannerImageUrl(form.imageUrl),
+      displayOrder: Math.max(1, Math.floor(Number(form.displayOrder) || 1)),
+      isActive: form.isActive,
+    };
     if (editBannerData) {
-      updateMutation.mutate({ id: editBannerData.id, data: form });
+      updateMutation.mutate({ id: editBannerData.id, data: payload });
     } else {
-      createMutation.mutate(form);
+      createMutation.mutate(payload);
     }
   };
 
@@ -126,136 +299,259 @@ const BannersPage: React.FC = () => {
     <Box>
       <PageHeader
         title="Promotional Banners"
-        subtitle="Manage dynamic home screen banners and sliders for the mobile app"
+        subtitle="Set banner display order (#1 first to last), upload banner images, and customize text overlaid on images"
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Banners' }]}
+        action={{ label: 'Add Banner', icon: <AddIcon />, onClick: openCreate }}
       />
-
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Add Banner</Button>
-      </Box>
 
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
         </Box>
-      ) : banners.length === 0 ? (
-        <Alert severity="info" sx={{ py: 3 }}>No promotional banners defined yet. Click Add Banner to create one!</Alert>
+      ) : sortedBanners.length === 0 ? (
+        <Alert severity="info" sx={{ py: 3 }}>
+          No promotional banners defined yet. Click Add Banner to create one!
+        </Alert>
       ) : (
-        <Grid container spacing={3}>
-          {banners.map((banner) => (
-            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={banner.id}>
-              <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-                <CardMedia
-                  component="img"
-                  height="160"
-                  image={resolveImageUrl(banner.imageUrl)}
-                  alt={banner.title}
-                  onError={(e: any) => {
-                    e.target.src = 'https://placehold.co/600x300?text=Invalid+Image+URL';
-                  }}
-                  sx={{ objectFit: 'cover' }}
-                />
-                <Chip
-                  label={banner.isActive ? 'Active' : 'Inactive'}
-                  color={banner.isActive ? 'success' : 'default'}
-                  size="small"
-                  sx={{ position: 'absolute', top: 12, right: 12, fontWeight: 700, backdropFilter: 'blur(4dp)' }}
-                />
-                <CardContent sx={{ flexGrow: 1 }}>
-                  <Typography variant="h6" component="h2" sx={{ fontWeight: 700, mb: 1 }} noWrap>
-                    {banner.title}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', wordBreak: 'break-all' }}>
-                    URL: {banner.imageUrl}
-                  </Typography>
-                </CardContent>
-                <CardActions sx={{ justifyContent: 'space-between', px: 2, pb: 2 }}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        size="small"
-                        checked={banner.isActive}
-                        onChange={() => toggleActive(banner)}
-                        disabled={updateMutation.isPending}
-                      />
-                    }
-                    label={<Typography variant="body2">Active</Typography>}
+        <Grid container spacing={2}>
+          {sortedBanners.map((banner, index) => {
+            const orderNum = banner.displayOrder && Number(banner.displayOrder) > 0 ? Number(banner.displayOrder) : index + 1;
+            const isBase64 = (banner.imageUrl || '').startsWith('data:image/');
+            return (
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={banner.id}>
+                <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                  {/* Live Banner Preview with Image + Overlaid Text */}
+                  <BannerVisualPreview
+                    imageUrl={banner.imageUrl}
+                    title={banner.title}
+                    subtitle={banner.subtitle}
+                    height={160}
                   />
-                  <Stack direction="row" spacing={1}>
-                    <Tooltip title="Edit">
-                      <IconButton size="small" onClick={() => openEdit(banner)}>
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton size="small" color="error" onClick={() => setDeleteId(banner.id)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                </CardActions>
-              </Card>
-            </Grid>
-          ))}
+
+                  {/* Top-Left Banner Display Number Badge (#1 Displays 1st, etc.) */}
+                  <Chip
+                    label={formatOrdinalPosition(orderNum, sortedBanners.length)}
+                    color="primary"
+                    size="small"
+                    sx={{
+                      position: 'absolute',
+                      top: 10,
+                      left: 10,
+                      zIndex: 2,
+                      fontWeight: 800,
+                      bgcolor: 'rgba(15, 23, 42, 0.82)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.25)',
+                    }}
+                  />
+
+                  {/* Top-Right Active / Inactive Badge */}
+                  <Chip
+                    label={banner.isActive ? 'Active' : 'Inactive'}
+                    color={banner.isActive ? 'success' : 'default'}
+                    size="small"
+                    sx={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 10,
+                      zIndex: 2,
+                      fontWeight: 700,
+                    }}
+                  />
+
+                  <CardContent sx={{ flexGrow: 1, py: 1.5, px: 2 }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.84rem', mb: 0.4 }} noWrap title={banner.title}>
+                      {banner.title}
+                    </Typography>
+                    {banner.subtitle && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }} noWrap>
+                        Subtext: {banner.subtitle}
+                      </Typography>
+                    )}
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: 'block', wordBreak: 'break-all', fontSize: '0.7rem' }}
+                      noWrap
+                    >
+                      Source: {isBase64 ? '📁 Uploaded Image File (Saved in DB)' : normalizeBannerImageUrl(banner.imageUrl)}
+                    </Typography>
+                  </CardContent>
+
+                  <CardActions sx={{ justifyContent: 'space-between', px: 1.5, pb: 1.25, pt: 0 }}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={banner.isActive}
+                          onChange={() => toggleActive(banner)}
+                          disabled={updateMutation.isPending}
+                        />
+                      }
+                      label={<Typography variant="body2">Active</Typography>}
+                    />
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <Tooltip title="Move Earlier (Display First)">
+                        <span>
+                          <IconButton
+                            size="small"
+                            disabled={index === 0 || isReordering}
+                            onClick={() => handleMoveBanner(index, index - 1)}
+                          >
+                            <ArrowUpwardIcon fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                      <Tooltip title="Move Later (Display Last)">
+                        <span>
+                          <IconButton
+                            size="small"
+                            disabled={index === sortedBanners.length - 1 || isReordering}
+                            onClick={() => handleMoveBanner(index, index + 1)}
+                          >
+                            <ArrowDownwardIcon fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                      <Tooltip title="Edit Banner Number, Image & Text">
+                        <IconButton size="small" color="primary" onClick={() => openEdit(banner, index)}>
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Delete">
+                        <IconButton size="small" color="error" onClick={() => setDeleteId(banner.id)}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  </CardActions>
+                </Card>
+              </Grid>
+            );
+          })}
         </Grid>
       )}
 
       {/* Create / Edit Dialog */}
       <Dialog open={formOpen} onClose={() => setFormOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>
-          {editBannerData ? `Edit Banner — ${editBannerData.title}` : '➕ Add New Promo Banner'}
+          {editBannerData ? `Edit Banner #${form.displayOrder}` : '➕ Add New Promo Banner'}
         </DialogTitle>
         <DialogContent dividers>
-          <Stack spacing={3} sx={{ pt: 1 }}>
+          <Stack spacing={2.25} sx={{ pt: 0.5 }}>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Banner Number (Order) *"
+                  value={form.displayOrder}
+                  onChange={(e) =>
+                    setForm({ ...form, displayOrder: Math.max(1, parseInt(e.target.value, 10) || 1) })
+                  }
+                  slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                  helperText="1 = First, 2 = Second..."
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 8 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Primary Text on Image (Banner Title) *"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder='e.g. First Time Offer - "Enjoy ₹50 off above 5 clothes"'
+                  helperText="Displayed in bold white text directly on the banner image"
+                />
+              </Grid>
+            </Grid>
+
             <TextField
               fullWidth
               size="small"
-              label="Banner Title *"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="e.g. Free Delivery Offer"
+              label="Secondary Text / Subtitle on Image (Optional)"
+              value={form.subtitle}
+              onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+              placeholder="e.g. And ₹100 off above 10 clothes! Tap to schedule pickup"
+              helperText="Optional subtext displayed below the main heading on the banner image"
             />
-            
+
             <Stack spacing={1}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Banner Image *</Typography>
-              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Banner Background Image *
+              </Typography>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Button
-                  variant="outlined"
+                  variant="contained"
                   component="label"
-                  startIcon={isUploading ? <CircularProgress size={18} color="inherit" /> : <CloudUploadIcon />}
+                  startIcon={isUploading ? <CircularProgress size={16} color="inherit" /> : <CloudUploadIcon />}
                   disabled={isUploading}
                 >
-                  {isUploading ? 'Uploading...' : '📁 Upload Image File'}
+                  {isUploading ? 'Processing Image...' : '📁 Upload Image File'}
                   <input type="file" accept="image/*" hidden onChange={handleFileUpload} />
                 </Button>
-                <Typography variant="caption" color="text.secondary">Or enter image URL below:</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Or paste an image URL / Google Drive share link below:
+                </Typography>
               </Stack>
               <TextField
                 fullWidth
                 size="small"
-                value={form.imageUrl}
-                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                placeholder="e.g. https://images.unsplash.com/photo-... or /uploads/banners/..."
+                value={
+                  form.imageUrl.startsWith('data:image/')
+                    ? '📁 Uploaded local image file (ready to save)'
+                    : form.imageUrl
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val.startsWith('📁 Uploaded')) {
+                    setForm({ ...form, imageUrl: normalizeBannerImageUrl(val) });
+                  }
+                }}
+                placeholder="https://images.unsplash.com/... or Google Drive image link"
               />
             </Stack>
 
-            {form.imageUrl && (
-              <Box sx={{ border: '1px dashed #ccc', borderRadius: 1, p: 1.5, textAlign: 'center', backgroundColor: '#f9f9f9' }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontWeight: 600 }}>Live Image Preview</Typography>
-                <img
-                  src={resolveImageUrl(form.imageUrl)}
-                  alt="Preview"
-                  style={{ maxHeight: 150, maxWidth: '100%', objectFit: 'contain', borderRadius: 8 }}
-                  onError={(e: any) => {
-                    e.target.src = 'https://placehold.co/600x300?text=Invalid+Image+URL';
-                  }}
+            {/* Live App Banner Preview (Image + Text Overlay) */}
+            <Box
+              sx={{
+                border: '1px dashed',
+                borderColor: 'divider',
+                borderRadius: 2,
+                p: 1.5,
+                bgcolor: 'action.hover',
+              }}
+            >
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                  Live App Banner Preview (Image + Text Overlay)
+                </Typography>
+                <Chip
+                  label={formatOrdinalPosition(form.displayOrder)}
+                  size="small"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                />
+              </Stack>
+              <Box sx={{ borderRadius: 2, overflow: 'hidden', boxShadow: 2 }}>
+                <BannerVisualPreview
+                  imageUrl={form.imageUrl}
+                  title={form.title || 'Your banner text will appear here'}
+                  subtitle={form.subtitle}
+                  height={155}
                 />
               </Box>
-            )}
+            </Box>
 
             <FormControlLabel
-              control={<Switch checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />}
-              label="Active (visible on Android app home slider)"
+              control={
+                <Switch
+                  checked={form.isActive}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                />
+              }
+              label="Active (visible on Android & Web app home slider)"
             />
           </Stack>
         </DialogContent>
@@ -264,8 +560,18 @@ const BannersPage: React.FC = () => {
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={!form.title.trim() || !form.imageUrl.trim() || createMutation.isPending || updateMutation.isPending || isUploading}
-            startIcon={(createMutation.isPending || updateMutation.isPending) ? <CircularProgress size={16} color="inherit" /> : undefined}
+            disabled={
+              !form.title.trim() ||
+              !form.imageUrl.trim() ||
+              createMutation.isPending ||
+              updateMutation.isPending ||
+              isUploading
+            }
+            startIcon={
+              createMutation.isPending || updateMutation.isPending ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
           >
             {editBannerData ? 'Save Changes' : 'Create Banner'}
           </Button>
@@ -294,7 +600,9 @@ const BannersPage: React.FC = () => {
       </Dialog>
 
       <Snackbar open={snack.open} autoHideDuration={4000} onClose={() => setSnack({ ...snack, open: false })}>
-        <Alert severity={snack.severity} onClose={() => setSnack({ ...snack, open: false })}>{snack.msg}</Alert>
+        <Alert severity={snack.severity} onClose={() => setSnack({ ...snack, open: false })}>
+          {snack.msg}
+        </Alert>
       </Snackbar>
     </Box>
   );

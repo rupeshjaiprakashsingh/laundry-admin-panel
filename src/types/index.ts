@@ -237,7 +237,9 @@ export interface Coupon {
 export interface Banner {
   id: number;
   title: string;
+  subtitle?: string;
   imageUrl: string;
+  displayOrder?: number;
   isActive: boolean;
   createdDate: string;
 }
