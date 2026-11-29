@@ -28,6 +28,22 @@ export const updateServicePrice = (id: number, data: Partial<ServicePrice>) =>
 export const deleteServicePrice = (id: number) =>
   api.delete(`/services/admin/prices/${id}`).then((r) => r.data);
 
+export interface BulkPincodePricingPayload {
+  pincode: string;
+  previousPincode?: string;
+  percentageChange: number;
+  serviceIds?: number[];
+  productIds?: number[];
+  basePincode?: string;
+  isActive?: boolean;
+}
+
+export const applyBulkPincodePricing = (data: BulkPincodePricingPayload) =>
+  api.post('/services/admin/prices/bulk-pincode', data).then((r) => r.data);
+
+export const deletePincodePrices = (pincode: string) =>
+  api.delete(`/services/admin/prices/pincode/${encodeURIComponent(pincode)}`).then((r) => r.data);
+
 // Resolved pricing
 export const getResolvedPricing = (pincode?: string) =>
   api.get('/services/pricing/resolve', { params: { pincode } }).then((r) => r.data);

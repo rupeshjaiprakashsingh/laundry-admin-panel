@@ -14,6 +14,7 @@ import LocalLaundryServiceIcon from '@mui/icons-material/LocalLaundryService';
 import CategoryIcon from '@mui/icons-material/Category';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import PageHeader from '../../components/PageHeader';
+import BulkPincodePricingSection from '../../components/BulkPincodePricingSection';
 import {
   getServices, createService, updateService, deleteService,
   getProducts, createProduct, updateProduct, deleteProduct,
@@ -366,6 +367,7 @@ const PricingTab: React.FC = () => {
   const [form, setForm] = useState({ serviceId: 0, productId: 0, pincode: 'DEFAULT', price: 0, isActive: true });
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [serviceFilter, setServiceFilter] = useState<number | 'ALL'>('ALL');
+  const [pincodeFilter, setPincodeFilter] = useState<string>('ALL');
   const [snack, setSnack] = useState<{ open: boolean; msg: string; severity: 'success' | 'error' }>({ open: false, msg: '', severity: 'success' });
 
   const { data: prices = [], isLoading, error } = useQuery({ queryKey: ['service-prices'], queryFn: getServicePrices });
@@ -373,8 +375,11 @@ const PricingTab: React.FC = () => {
   const { data: products = [] } = useQuery({ queryKey: ['products'], queryFn: getProducts });
 
   const filteredPrices = prices.filter((p) => {
-    if (serviceFilter === 'ALL') return true;
-    return p.serviceId === serviceFilter;
+    const matchService = serviceFilter === 'ALL' || p.serviceId === serviceFilter;
+    const matchPincode =
+      pincodeFilter === 'ALL' ||
+      (p.pincode || 'DEFAULT').trim().toUpperCase() === pincodeFilter;
+    return matchService && matchPincode;
   });
 
   const createMutation = useMutation({
@@ -477,6 +482,15 @@ const PricingTab: React.FC = () => {
 
   return (
     <Box>
+      <BulkPincodePricingSection
+        services={services}
+        products={products}
+        prices={prices}
+        selectedPincodeFilter={pincodeFilter}
+        onSelectPincodeFilter={setPincodeFilter}
+        onNotify={(msg, severity) => setSnack({ open: true, msg, severity })}
+      />
+
       <Alert severity="info" sx={{ mb: 2 }}>
         <strong>Pricing Matrix:</strong> Maps a Service + Product (Cloth Type) + Pincode → Specific Price.
         Each service (including <strong>⚡ Grivana Priority</strong>, <strong>Dry Cleaning</strong>, <strong>Ironing</strong>, and <strong>Washing</strong>) can have separate custom rates per cloth type.

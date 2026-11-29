@@ -12,6 +12,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import BulkPincodePricingSection from '../../components/BulkPincodePricingSection';
 import {
   getProducts, createProduct, updateProduct, deleteProduct,
   getServicePrices, createServicePrice, updateServicePrice, deleteServicePrice,
@@ -35,6 +36,7 @@ const PricingPage: React.FC = () => {
   const [deletePriceId, setDeletePriceId] = useState<number | null>(null);
   const [newPrice, setNewPrice] = useState<Partial<ServicePrice>>({});
   const [serviceFilter, setServiceFilter] = useState<number | 'ALL'>('ALL');
+  const [pincodeFilter, setPincodeFilter] = useState<string>('ALL');
 
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null);
 
@@ -43,8 +45,11 @@ const PricingPage: React.FC = () => {
   const { data: services = [] } = useQuery<Service[]>({ queryKey: ['services'], queryFn: getServices });
 
   const filteredPrices = prices.filter((p) => {
-    if (serviceFilter === 'ALL') return true;
-    return p.serviceId === serviceFilter;
+    const matchService = serviceFilter === 'ALL' || p.serviceId === serviceFilter;
+    const matchPincode =
+      pincodeFilter === 'ALL' ||
+      (p.pincode || 'DEFAULT').trim().toUpperCase() === pincodeFilter;
+    return matchService && matchPincode;
   });
 
   const priorityService = services.find((s) => s.serviceName.toLowerCase().includes('priority'));
@@ -236,6 +241,14 @@ const PricingPage: React.FC = () => {
 
       {tab === 1 && (
         <Box>
+          <BulkPincodePricingSection
+            services={services}
+            products={products}
+            prices={prices}
+            selectedPincodeFilter={pincodeFilter}
+            onSelectPincodeFilter={setPincodeFilter}
+            onNotify={(msg, severity) => setSnack({ msg, severity })}
+          />
           <Box sx={{ mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FormControl size="small" sx={{ minWidth: 220 }}>
