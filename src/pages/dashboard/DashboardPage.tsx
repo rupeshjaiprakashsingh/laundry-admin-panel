@@ -18,7 +18,9 @@ import StatCard from '../../components/StatCard';
 import PageHeader from '../../components/PageHeader';
 import { getDashboardStats } from '../../api/dashboard';
 import { getLaundryShops } from '../../api/laundryShops';
+import { getOrders } from '../../api/orders';
 import { formatCurrency } from '../../utils/export';
+import { countPendingDeliveriesFromOrders } from '../reports/laundryFinancialReportHelper';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Title, Tooltip, Legend, Filler);
 
@@ -40,6 +42,18 @@ const DashboardPage: React.FC = () => {
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: 'always',
   });
+  const { data: orders = [] } = useQuery({
+    queryKey: ['orders'],
+    queryFn: getOrders,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: 'always',
+  });
+
+  const accuratePendingDeliveries =
+    orders.length > 0
+      ? countPendingDeliveriesFromOrders(orders)
+      : (data?.pendingDeliveries ?? 0);
 
   const chartDefaults = {
     color: isDark ? '#94A3B8' : '#64748B',
@@ -97,7 +111,7 @@ const DashboardPage: React.FC = () => {
           { title: 'Total Customers', value: isLoading ? '...' : data?.totalCustomers ?? 0, Icon: PeopleIcon, color: '#6366F1' },
           { title: 'Total Orders', value: isLoading ? '...' : data?.totalOrders ?? 0, Icon: ShoppingBagIcon, color: '#0EA5E9' },
           { title: 'Total Revenue', value: isLoading ? '...' : formatCurrency(data?.totalRevenue ?? 0), Icon: CurrencyRupeeIcon, color: '#10B981' },
-          { title: 'Pending Deliveries', value: isLoading ? '...' : data?.pendingDeliveries ?? 0, Icon: LocalShippingIcon, color: '#EF4444' },
+          { title: 'Pending Deliveries', value: isLoading ? '...' : accuratePendingDeliveries, Icon: LocalShippingIcon, color: '#EF4444' },
           { title: "Today's Pickups", value: isLoading ? '...' : data?.todayPickups ?? 0, Icon: TodayIcon, color: '#F59E0B' },
           { title: "Today's Deliveries", value: isLoading ? '...' : data?.todayDeliveries ?? 0, Icon: DeliveryDiningIcon, color: '#8B5CF6' },
         ].map((card) => (

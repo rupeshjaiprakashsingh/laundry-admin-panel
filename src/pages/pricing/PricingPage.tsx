@@ -20,16 +20,18 @@ import {
 } from '../../api/services';
 import { formatCurrency } from '../../utils/export';
 import type { Product, ServicePrice, Service } from '../../types';
+import { usePermission } from '../../hooks/useAuth';
 
 const PricingPage: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [tab, setTab] = useState(0);
 
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [deleteProductId, setDeleteProductId] = useState<number | null>(null);
   const [productName, setProductName] = useState('');
-  const [productEmoji, setProductEmoji] = useState('👕');
+  const [productEmoji, setProductEmoji] = useState('');
 
   const [priceFormOpen, setPriceFormOpen] = useState(false);
   const [editPrice, setEditPrice] = useState<ServicePrice | null>(null);
@@ -133,15 +135,16 @@ const PricingPage: React.FC = () => {
   });
 
   const productColumns: GridColDef[] = [
-    { field: 'emoji', headerName: '', width: 48, minWidth: 48, renderCell: (p) => <Typography sx={{ fontSize: 16 }}>{p.value}</Typography> },
-    { field: 'name', headerName: 'Product Name', flex: 1, minWidth: 140, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{p.value}</Typography> },
+    { field: 'name', headerName: 'Product Name (Cloth Type)', flex: 1, minWidth: 160, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 12.5 }}>{p.value}</Typography> },
     { field: 'isActive', headerName: 'Status', width: 90, minWidth: 90, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
     {
       field: 'actions', headerName: 'Actions', width: 80, minWidth: 80, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
-          <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditProduct(p.row); setProductName(p.row.name); setProductEmoji(p.row.emoji); setProductFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteProductId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditProduct(p.row); setProductName(p.row.name); setProductEmoji(''); setProductFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteProductId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -173,7 +176,7 @@ const PricingPage: React.FC = () => {
         return <Chip label={sName} color="primary" size="small" sx={{ fontWeight: 600 }} />;
       },
     },
-    { field: 'product', headerName: 'Product', flex: 1.1, minWidth: 130, renderCell: (p) => <Typography>{(p.value as Product)?.emoji} {(p.value as Product)?.name}</Typography> },
+    { field: 'product', headerName: 'Product (Cloth)', flex: 1.1, minWidth: 130, renderCell: (p) => <Typography sx={{ fontWeight: 600 }}>{(p.value as Product)?.name}</Typography> },
     { field: 'pincode', headerName: 'Pincode', flex: 0.8, minWidth: 96, renderCell: (p) => <Chip label={p.value} size="small" color={p.value === 'DEFAULT' ? 'secondary' : 'default'} /> },
     { field: 'price', headerName: 'Price', flex: 0.7, minWidth: 85, renderCell: (p) => <Typography sx={{ fontWeight: 700, color: 'success.main' }}>{formatCurrency(p.value)}</Typography> },
     { field: 'isActive', headerName: 'Status', flex: 0.65, minWidth: 78, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
@@ -182,7 +185,9 @@ const PricingPage: React.FC = () => {
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditPrice(p.row); setNewPrice({ serviceId: p.row.serviceId, productId: p.row.productId, pincode: p.row.pincode, price: p.row.price }); setPriceFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeletePriceId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeletePriceId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -219,7 +224,7 @@ const PricingPage: React.FC = () => {
         subtitle="Manage products and pincode-based service prices (including Grivana Priority separate rates)"
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Pricing' }]}
         action={tab === 0
-          ? { label: 'Add Product', icon: <AddIcon />, onClick: () => { setEditProduct(null); setProductName(''); setProductEmoji('👕'); setProductFormOpen(true); } }
+          ? { label: 'Add Product', icon: <AddIcon />, onClick: () => { setEditProduct(null); setProductName(''); setProductEmoji(''); setProductFormOpen(true); } }
           : { label: 'Add Price Rule', icon: <AddIcon />, onClick: () => { setEditPrice(null); setNewPrice({ pincode: 'DEFAULT' }); setPriceFormOpen(true); } }
         }
       />
@@ -315,15 +320,14 @@ const PricingPage: React.FC = () => {
         <DialogTitle>{editProduct ? 'Edit Product' : 'Add Product'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField label="Product Name" fullWidth size="small" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="e.g. Men's Shirt" />
-            <TextField label="Emoji" fullWidth size="small" value={productEmoji} onChange={(e) => setProductEmoji(e.target.value)} placeholder="👕" />
+            <TextField label="Product Name (Cloth Type) *" fullWidth size="small" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="e.g. Men's Shirt" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setProductFormOpen(false); setEditProduct(null); }}>Cancel</Button>
-          <Button variant="contained" disabled={createProductMutation.isPending || updateProductMutation.isPending}
+          <Button variant="contained" disabled={!productName.trim() || createProductMutation.isPending || updateProductMutation.isPending}
             onClick={() => {
-              const data = { name: productName, emoji: productEmoji };
+              const data = { name: productName.trim(), emoji: productEmoji ? '' : '' };
               if (editProduct) updateProductMutation.mutate({ id: editProduct.id, data });
               else createProductMutation.mutate(data);
             }}>
@@ -353,7 +357,7 @@ const PricingPage: React.FC = () => {
               <FormControl fullWidth size="small">
                 <InputLabel>Product</InputLabel>
                 <Select value={newPrice.productId ?? ''} label="Product" onChange={(e) => setNewPrice((p) => ({ ...p, productId: Number(e.target.value) }))}>
-                  {products.map((pr) => <MenuItem key={pr.id} value={pr.id}>{pr.emoji} {pr.name}</MenuItem>)}
+                  {products.map((pr) => <MenuItem key={pr.id} value={pr.id}>{pr.name}</MenuItem>)}
                 </Select>
               </FormControl>
             </Grid>

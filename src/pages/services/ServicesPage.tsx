@@ -22,6 +22,7 @@ import {
 } from '../../api/services';
 import { formatCurrency } from '../../utils/export';
 import type { Service, Product, ServicePrice } from '../../types';
+import { usePermission } from '../../hooks/useAuth';
 
 const SERVICE_TYPES = ['Washing', 'Dry Cleaning', 'Ironing', 'Grivana Priority', 'Other'];
 
@@ -34,11 +35,12 @@ const emptyService = {
   isActive: true,
   linkedServiceIds: [] as number[],
 };
-const emptyProduct = { name: '', emoji: '👕', isActive: true };
+const emptyProduct = { name: '', emoji: '', isActive: true };
 
 // ─── Service Tab ──────────────────────────────────────────────────────────────
 const ServicesTab: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [formOpen, setFormOpen] = useState(false);
   const [editService, setEditService] = useState<Service | null>(null);
   const [form, setForm] = useState({ ...emptyService });
@@ -121,7 +123,9 @@ const ServicesTab: React.FC = () => {
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit"><IconButton size="small" onClick={() => openEdit(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -256,6 +260,7 @@ const ServicesTab: React.FC = () => {
 // ─── Products Tab ─────────────────────────────────────────────────────────────
 const ProductsTab: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [formOpen, setFormOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [form, setForm] = useState({ ...emptyProduct });
@@ -281,21 +286,23 @@ const ProductsTab: React.FC = () => {
   });
 
   const handleSubmit = () => {
-    if (!form.name.trim() || !form.emoji.trim()) return;
-    if (editProduct) updateMutation.mutate({ id: editProduct.id, data: form });
-    else createMutation.mutate(form);
+    if (!form.name.trim()) return;
+    const payload = { ...form, name: form.name.trim(), emoji: '' };
+    if (editProduct) updateMutation.mutate({ id: editProduct.id, data: payload });
+    else createMutation.mutate(payload);
   };
 
   const columns: GridColDef[] = [
-    { field: 'emoji', headerName: '', width: 60, renderCell: (p) => <Typography sx={{ fontSize: 22 }}>{p.value}</Typography> },
-    { field: 'name', headerName: 'Product Name', flex: 1, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{p.value}</Typography> },
+    { field: 'name', headerName: 'Product Name (Cloth Type)', flex: 1, renderCell: (p) => <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{p.value}</Typography> },
     { field: 'isActive', headerName: 'Status', width: 100, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" /> },
     {
       field: 'actions', headerName: 'Actions', width: 100, sortable: false,
       renderCell: (p) => (
         <Stack direction="row">
-          <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditProduct(p.row); setForm({ name: p.row.name, emoji: p.row.emoji, isActive: p.row.isActive }); setFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditProduct(p.row); setForm({ name: p.row.name, emoji: '', isActive: p.row.isActive }); setFormOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -323,19 +330,16 @@ const ProductsTab: React.FC = () => {
         <DialogTitle sx={{ fontWeight: 700 }}>{editProduct ? 'Edit Product' : '➕ Add Product'}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField fullWidth size="small" label="Product Name *" value={form.name}
+            <TextField fullWidth size="small" label="Product Name (Cloth Type) *" value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. Men's Shirt" />
-            <TextField fullWidth size="small" label="Emoji *" value={form.emoji}
-              onChange={(e) => setForm({ ...form, emoji: e.target.value })}
-              placeholder="e.g. 👕" slotProps={{ htmlInput: { maxLength: 4 } }} />
             <FormControlLabel control={<Switch checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />} label="Active" />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFormOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={handleSubmit}
-            disabled={!form.name || !form.emoji || createMutation.isPending || updateMutation.isPending}
+            disabled={!form.name.trim() || createMutation.isPending || updateMutation.isPending}
             startIcon={(createMutation.isPending || updateMutation.isPending) ? <CircularProgress size={16} color="inherit" /> : undefined}>
             {editProduct ? 'Save' : 'Create'}
           </Button>
@@ -362,6 +366,7 @@ const ProductsTab: React.FC = () => {
 // ─── Pricing Tab ──────────────────────────────────────────────────────────────
 const PricingTab: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [formOpen, setFormOpen] = useState(false);
   const [editPrice, setEditPrice] = useState<ServicePrice | null>(null);
   const [form, setForm] = useState({ serviceId: 0, productId: 0, pincode: 'DEFAULT', price: 0, isActive: true });
@@ -457,7 +462,7 @@ const PricingTab: React.FC = () => {
         return <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{sName}</Typography>;
       },
     },
-    { field: 'product', headerName: 'Product', flex: 1, renderCell: (p) => <Typography sx={{ fontSize: 13 }}>{p.row.product?.emoji} {p.row.product?.name || '—'}</Typography> },
+    { field: 'product', headerName: 'Product (Cloth)', flex: 1, renderCell: (p) => <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{p.row.product?.name || '—'}</Typography> },
     { field: 'pincode', headerName: 'Pincode', width: 120, renderCell: (p) => <Chip label={p.value} size="small" color={p.value === 'DEFAULT' ? 'default' : 'primary'} /> },
     { field: 'price', headerName: 'Price', width: 110, renderCell: (p) => <Typography sx={{ fontWeight: 700, color: 'success.main' }}>{formatCurrency(p.value)}</Typography> },
     { field: 'isActive', headerName: 'Active', width: 80, renderCell: (p) => <Chip label={p.value ? '✓' : '✗'} color={p.value ? 'success' : 'error'} size="small" /> },
@@ -470,7 +475,9 @@ const PricingTab: React.FC = () => {
             setForm({ serviceId: p.row.serviceId, productId: p.row.productId, pincode: p.row.pincode, price: p.row.price, isActive: p.row.isActive });
             setFormOpen(true);
           }}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -581,7 +588,7 @@ const PricingTab: React.FC = () => {
               <FormControl fullWidth size="small" disabled={!!editPrice}>
                 <InputLabel>Product (Cloth Type) *</InputLabel>
                 <Select value={form.productId} label="Product (Cloth Type) *" onChange={(e) => setForm({ ...form, productId: Number(e.target.value) })}>
-                  {products.map((p: Product) => <MenuItem key={p.id} value={p.id}>{p.emoji} {p.name}</MenuItem>)}
+                  {products.map((p: Product) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                 </Select>
               </FormControl>
             </Grid>

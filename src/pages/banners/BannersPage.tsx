@@ -15,6 +15,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import PageHeader from '../../components/PageHeader';
 import { getBanners, createBanner, updateBanner, deleteBanner, uploadBannerImage, resolveImageUrl } from '../../api/banners';
 import type { Banner } from '../../types';
+import { usePermission } from '../../hooks/useAuth';
 import {
   buildSwappedBannerOrders,
   compressImageFileToDataUrl,
@@ -143,6 +144,7 @@ const BannerVisualPreview: React.FC<{
 
 const BannersPage: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [formOpen, setFormOpen] = useState(false);
   const [editBannerData, setEditBannerData] = useState<Banner | null>(null);
   const [form, setForm] = useState<BannerFormState>({ ...emptyBanner });
@@ -418,11 +420,13 @@ const BannersPage: React.FC = () => {
                           <EditIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Delete">
-                        <IconButton size="small" color="error" onClick={() => setDeleteId(banner.id)}>
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {isSuperAdmin && (
+                        <Tooltip title="Delete">
+                          <IconButton size="small" color="error" onClick={() => setDeleteId(banner.id)}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </Stack>
                   </CardActions>
                 </Card>

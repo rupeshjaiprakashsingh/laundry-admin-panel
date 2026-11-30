@@ -14,23 +14,35 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PersonIcon from '@mui/icons-material/Person';
 import BusinessIcon from '@mui/icons-material/Business';
 import DescriptionIcon from '@mui/icons-material/Description';
+import EventBusyIcon from '@mui/icons-material/EventBusy';
 import SaveIcon from '@mui/icons-material/Save';
+import Switch from '@mui/material/Switch';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth, usePermission } from '../../hooks/useAuth';
 import { getBranches, createBranch, updateBranch, deleteBranch } from '../../api/branches';
 import { updateEmployee } from '../../api/employees';
 import { getTimeSlotsAdmin, createTimeSlot, updateTimeSlot, deleteTimeSlot } from '../../api/timeSlots';
 import { getLegalContent, updateLegalContent } from '../../api/legal';
 import type { Branch } from '../../types';
+import {
+  addOrUpdateStoreClosedDate,
+  parseStoreClosedDates,
+  removeStoreClosedDate,
+  toggleStoreClosedDateActive,
+  type StoreClosedDateEntry,
+} from './storeClosedDatesHelper';
 
 const profileSchema = z.object({ fullName: z.string().min(2), mobileNumber: z.string().min(10) });
 type ProfileForm = z.infer<typeof profileSchema>;
 
 const SettingsPage: React.FC = () => {
   const { user } = useAuth();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const qc = useQueryClient();
   const [snack, setSnack] = useState('');
+  const [closedDateInput, setClosedDateInput] = useState('');
+  const [closedReasonInput, setClosedReasonInput] = useState('');
   const [branchFormOpen, setBranchFormOpen] = useState(false);
   const [editBranch, setEditBranch] = useState<Branch | null>(null);
   const [deleteBranchId, setDeleteBranchId] = useState<number | null>(null);
@@ -83,6 +95,32 @@ const SettingsPage: React.FC = () => {
 
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: getBranches });
   const { data: timeSlots = [] } = useQuery({ queryKey: ['timeSlots'], queryFn: getTimeSlotsAdmin });
+  const { data: storeClosedLegal, isLoading: isClosedDatesLoading } = useQuery({
+    queryKey: ['legalContent', 'store-closed-dates'],
+    queryFn: () => getLegalContent('store-closed-dates'),
+  });
+
+  const storeClosedDates = React.useMemo<StoreClosedDateEntry[]>(
+    () => parseStoreClosedDates(storeClosedLegal?.content),
+    [storeClosedLegal?.content],
+  );
+
+  const saveClosedDatesMutation = useMutation({
+    mutationFn: (entries: StoreClosedDateEntry[]) =>
+      updateLegalContent('store-closed-dates', {
+        title: 'Store Closed Dates',
+        content: JSON.stringify(entries),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['legalContent', 'store-closed-dates'] });
+      setClosedDateInput('');
+      setClosedReasonInput('');
+      setSnack('Store closed days updated! Customer pickup slots on closed days are automatically blocked.');
+    },
+    onError: (err: any) => {
+      setSnack(err?.response?.data?.message || 'Failed to save store closed days');
+    },
+  });
 
   const isSlotBefore11Am = (name: string) => {
     const lower = (name || '').toLowerCase();
@@ -236,6 +274,141 @@ const SettingsPage: React.FC = () => {
           </Card>
         </Grid>
 
+        {/* Store Closed Days / Holidays Manager (Item 4) */}
+        <Grid size={{ xs: 12 }}>
+          <Card sx={{ border: '1.5px solid', borderColor: 'warning.light' }}>
+            <CardContent sx={{ p: 2.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                  <EventBusyIcon color="warning" />
+                  <Box>
+                    <Typography sx={{ fontWeight: 800 }}>
+                      📅 Store Closed Days &amp; Holidays (Keep Store Closed on Specific Day)
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Add any date when the laundry / store will remain closed. On active closed dates, all customer pickup time slots are automatically marked closed.
+                    </Typography>
+                  </Box>
+                </Box>
+                <Chip
+                  label={`${storeClosedDates.filter((d) => d.isActive).length} Active Closed Day(s)`}
+                  color={storeClosedDates.some((d) => d.isActive) ? 'warning' : 'default'}
+                  size="small"
+                  sx={{ fontWeight: 700 }}
+                />
+              </Box>
+
+              <Divider sx={{ mb: 2 }} />
+
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2, alignItems: { sm: 'center' } }}>
+                <TextField
+                  type="date"
+                  label="Select Closed Date *"
+                  size="small"
+                  value={closedDateInput}
+                  onChange={(e) => setClosedDateInput(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ minWidth: 180 }}
+                />
+                <TextField
+                  label="Reason / Holiday Name (e.g. Festival Holiday, Maintenance)"
+                  size="small"
+                  fullWidth
+                  value={closedReasonInput}
+                  onChange={(e) => setClosedReasonInput(e.target.value)}
+                  placeholder="e.g. Closed for Festival / Weekly Off / Maintenance"
+                />
+                <Button
+                  variant="contained"
+                  color="warning"
+                  startIcon={saveClosedDatesMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <AddIcon />}
+                  disabled={!closedDateInput || saveClosedDatesMutation.isPending}
+                  onClick={() => {
+                    const next = addOrUpdateStoreClosedDate(storeClosedDates, closedDateInput, closedReasonInput, true);
+                    saveClosedDatesMutation.mutate(next);
+                  }}
+                  sx={{ whiteSpace: 'nowrap', fontWeight: 700 }}
+                >
+                  Mark Day Closed
+                </Button>
+              </Stack>
+
+              {isClosedDatesLoading ? (
+                <CircularProgress size={22} />
+              ) : storeClosedDates.length === 0 ? (
+                <Alert severity="success" sx={{ py: 0.5 }}>
+                  Store is currently open on all days. Select a date above whenever you want to keep the store closed on a specific day.
+                </Alert>
+              ) : (
+                <Grid container spacing={1.5}>
+                  {storeClosedDates.map((entry) => (
+                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={entry.date}>
+                      <Box
+                        sx={{
+                          p: 1.5,
+                          borderRadius: 2,
+                          border: '1.5px solid',
+                          borderColor: entry.isActive ? 'warning.main' : 'divider',
+                          bgcolor: entry.isActive ? 'action.hover' : 'background.paper',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 1,
+                        }}
+                      >
+                        <Box sx={{ overflow: 'hidden' }}>
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mb: 0.25 }}>
+                            <Chip
+                              label={`📅 ${entry.date}`}
+                              size="small"
+                              color={entry.isActive ? 'warning' : 'default'}
+                              sx={{ fontWeight: 800 }}
+                            />
+                            <Chip
+                              label={entry.isActive ? 'Closed' : 'Re-Opened'}
+                              size="small"
+                              color={entry.isActive ? 'error' : 'success'}
+                              variant="outlined"
+                              sx={{ fontWeight: 700, fontSize: 10 }}
+                            />
+                          </Stack>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block' }} noWrap>
+                            {entry.reason}
+                          </Typography>
+                        </Box>
+                        <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
+                          <Switch
+                            size="small"
+                            color="warning"
+                            checked={entry.isActive}
+                            onChange={() => {
+                              const next = toggleStoreClosedDateActive(storeClosedDates, entry.date);
+                              saveClosedDatesMutation.mutate(next);
+                            }}
+                          />
+                          {isSuperAdmin && (
+                            <Button
+                              size="small"
+                              color="error"
+                              sx={{ minWidth: 32, p: 0.5 }}
+                              onClick={() => {
+                                const next = removeStoreClosedDate(storeClosedDates, entry.date);
+                                saveClosedDatesMutation.mutate(next);
+                              }}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </Button>
+                          )}
+                        </Stack>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
         {/* Branches (SuperAdmin only) */}
         {user?.role === 'SuperAdmin' && (
           <Grid size={{ xs: 12 }}>
@@ -338,7 +511,9 @@ const SettingsPage: React.FC = () => {
                               setSlotActive(ts.isActive);
                               setSlotFormOpen(true);
                             }}><EditIcon fontSize="small" /></Button>
-                            <Button size="small" color="error" onClick={() => setDeleteSlotId(ts.id)}><DeleteIcon fontSize="small" /></Button>
+                            {isSuperAdmin && (
+                              <Button size="small" color="error" onClick={() => setDeleteSlotId(ts.id)}><DeleteIcon fontSize="small" /></Button>
+                            )}
                           </Stack>
                         </Box>
                       </Box>

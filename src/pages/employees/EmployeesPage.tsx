@@ -14,8 +14,10 @@ import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import LockResetIcon from '@mui/icons-material/LockReset';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import Snackbar from '@mui/material/Snackbar';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { getEmployees, deleteEmployee, updateEmployee, type UpdateEmployeePayload } from '../../api/employees';
@@ -56,6 +58,11 @@ const EmployeesPage: React.FC = () => {
   const [editForm, setEditForm] = useState<EditEmployeeFormState | null>(null);
   const [editValidationError, setEditValidationError] = useState<string | null>(null);
   const [showEditPassword, setShowEditPassword] = useState(false);
+  const [passwordTarget, setPasswordTarget] = useState<Employee | null>(null);
+  const [quickPassword, setQuickPassword] = useState('');
+  const [showQuickPassword, setShowQuickPassword] = useState(false);
+  const [quickPasswordError, setQuickPasswordError] = useState<string | null>(null);
+  const [snackMsg, setSnackMsg] = useState('');
 
   const { data: employees = [], isLoading, error } = useQuery({ queryKey: ['employees'], queryFn: getEmployees });
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: getBranches });
@@ -99,8 +106,31 @@ const EmployeesPage: React.FC = () => {
       setEditForm(null);
       setEditValidationError(null);
       setShowEditPassword(false);
+      setPasswordTarget(null);
+      setQuickPassword('');
+      setQuickPasswordError(null);
+      setSnackMsg('Employee details / password updated successfully!');
     },
   });
+
+  const openPasswordDialog = (emp: Employee) => {
+    updateMutation.reset();
+    setPasswordTarget(emp);
+    setQuickPassword('');
+    setShowQuickPassword(false);
+    setQuickPasswordError(null);
+  };
+
+  const handleSaveQuickPassword = () => {
+    if (!passwordTarget) return;
+    const trimmed = quickPassword.trim();
+    if (trimmed.length < 6) {
+      setQuickPasswordError('New password must be at least 6 characters.');
+      return;
+    }
+    setQuickPasswordError(null);
+    updateMutation.mutate({ id: passwordTarget.id, data: { password: trimmed } });
+  };
 
   const openEditDialog = (emp: Employee) => {
     updateMutation.reset();
@@ -152,12 +182,13 @@ const EmployeesPage: React.FC = () => {
     { field: 'role', headerName: 'Role', flex: 0.9, minWidth: 105, renderCell: (p) => <Chip label={p.value} color={roleColors[p.value] ?? 'default'} size="small" sx={{ fontWeight: 700, fontSize: 11 }} /> },
     { field: 'branch', headerName: 'Branch', flex: 0.9, minWidth: 100, renderCell: (p) => (p.value as { branchName?: string })?.branchName ?? '-' },
     { field: 'isActive', headerName: 'Status', flex: 0.65, minWidth: 74, renderCell: (p) => <Chip label={p.value ? 'Active' : 'Inactive'} color={p.value ? 'success' : 'error'} size="small" sx={{ fontSize: 11 }} /> },
-    { field: 'createdDate', headerName: 'Joined', flex: 0.75, minWidth: 85, renderCell: (p) => formatDate(p.value) },
+    { field: 'createdDate', headerName: 'Joined', flex: 0.7, minWidth: 76, renderCell: (p) => formatDate(p.value) },
     {
-      field: 'actions', headerName: 'Actions', width: 78, minWidth: 78, sortable: false,
+      field: 'actions', headerName: 'Actions', width: 96, minWidth: 96, sortable: false,
       renderCell: (p) => (
-        <Stack direction="row">
-          <Tooltip title="Edit Info, Email & Password"><IconButton size="small" onClick={() => openEditDialog(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+        <Stack direction="row" spacing={0.25}>
+          <Tooltip title="Edit Info & Email"><IconButton size="small" onClick={() => openEditDialog(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+          <Tooltip title="Change Password"><IconButton size="small" color="primary" onClick={() => openPasswordDialog(p.row)}><LockResetIcon fontSize="small" /></IconButton></Tooltip>
           {isSuperAdmin && (
             <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
           )}
@@ -409,10 +440,73 @@ const EmployeesPage: React.FC = () => {
         </DialogActions>
       </Dialog>
 
+      {/* Quick Change Password Dialog (Item 10) */}
+      <Dialog open={!!passwordTarget} onClose={() => setPasswordTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>
+          🔑 Change Password
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+            {passwordTarget?.fullName} ({passwordTarget?.employeeCode} · {passwordTarget?.email})
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          {(quickPasswordError || updateMutation.isError) && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {quickPasswordError || 'Failed to update password. Please try again.'}
+            </Alert>
+          )}
+          <TextField
+            label="New Password *"
+            type={showQuickPassword ? 'text' : 'password'}
+            size="small"
+            fullWidth
+            autoFocus
+            value={quickPassword}
+            onChange={(e) => setQuickPassword(e.target.value)}
+            placeholder="Enter new password (min 6 characters)"
+            helperText="Minimum 6 characters"
+            sx={{ mt: 0.5 }}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      edge="end"
+                      onClick={() => setShowQuickPassword((s) => !s)}
+                    >
+                      {showQuickPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPasswordTarget(null)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={updateMutation.isPending || quickPassword.trim().length < 6}
+            startIcon={updateMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <LockResetIcon />}
+            onClick={handleSaveQuickPassword}
+          >
+            Update Password
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <ConfirmDialog open={deleteId !== null} title="Delete Employee"
         message="Delete this employee permanently?" confirmLabel="Delete" severity="error"
         onConfirm={() => deleteId !== null && deleteMutation.mutate(deleteId)}
         onCancel={() => setDeleteId(null)} loading={deleteMutation.isPending}
+      />
+
+      <Snackbar
+        open={!!snackMsg}
+        autoHideDuration={3000}
+        onClose={() => setSnackMsg('')}
+        message={snackMsg}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       />
     </Box>
   );

@@ -23,6 +23,7 @@ import {
 } from '../../api/laundryShops';
 import type { LaundryShop, Order } from '../../types';
 import { formatDate, formatCurrency } from '../../utils/export';
+import { usePermission } from '../../hooks/useAuth';
 
 const statusColors: Record<string, 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'> = {
   'New Order': 'info', 'Pickup Scheduled': 'warning', 'Picked Up': 'secondary',
@@ -37,6 +38,7 @@ const emptyForm: Partial<LaundryShop> = {
 
 const LaundryShopsPage: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editShop, setEditShop] = useState<LaundryShop | null>(null);
@@ -200,7 +202,9 @@ const LaundryShopsPage: React.FC = () => {
         <Stack direction="row">
           <Tooltip title="View Details"><IconButton size="small" onClick={() => setDetailShopId(p.row.id)}><VisibilityIcon fontSize="small" /></IconButton></Tooltip>
           <Tooltip title="Edit"><IconButton size="small" onClick={() => handleOpenEdit(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteConfirm(p.row)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteConfirm(p.row)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },

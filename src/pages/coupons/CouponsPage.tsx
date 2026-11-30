@@ -13,6 +13,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PageHeader from '../../components/PageHeader';
 import { getCoupons, createCoupon, updateCoupon, deleteCoupon } from '../../api/coupons';
 import type { Coupon } from '../../types';
+import { usePermission } from '../../hooks/useAuth';
 
 const emptyCoupon = {
   code: '',
@@ -23,6 +24,7 @@ const emptyCoupon = {
 
 const CouponsPage: React.FC = () => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
   const [formOpen, setFormOpen] = useState(false);
   const [editCouponData, setEditCouponData] = useState<Coupon | null>(null);
   const [form, setForm] = useState({ ...emptyCoupon });
@@ -103,7 +105,9 @@ const CouponsPage: React.FC = () => {
       renderCell: (p) => (
         <Stack direction="row">
           <Tooltip title="Edit"><IconButton size="small" onClick={() => openEdit(p.row)}><EditIcon fontSize="small" /></IconButton></Tooltip>
-          <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          {isSuperAdmin && (
+            <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => setDeleteId(p.row.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+          )}
         </Stack>
       ),
     },

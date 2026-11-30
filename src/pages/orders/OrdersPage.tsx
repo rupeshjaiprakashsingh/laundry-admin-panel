@@ -40,7 +40,7 @@ import { renderPaymentChip, resolvePaymentInfo } from '../../utils/paymentUtils'
 import type { Order, LaundryShop, Employee } from '../../types';
 import api from '../../api/axios';
 
-const ORDER_STATUSES = [
+export const ORDER_STATUSES = [
   'New Order',
   'Pickup Scheduled',
   'Picked Up',
@@ -48,6 +48,7 @@ const ORDER_STATUSES = [
   'Processing',
   'Ready For Delivery',
   'Out For Delivery',
+  'Partially Delivered',
   'Delivered',
   'Cancelled',
 ];
@@ -64,6 +65,7 @@ const statusColors: Record<string, 'default' | 'primary' | 'secondary' | 'error'
   Ironing: 'warning',
   'Ready For Delivery': 'info',
   'Out For Delivery': 'primary',
+  'Partially Delivered': 'warning',
   Delivered: 'success',
   Cancelled: 'error',
 };
@@ -78,6 +80,7 @@ const OrdersPage: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
+  const [statusNote, setStatusNote] = useState('');
   const [newPayment, setNewPayment] = useState('');
   const [newPaymentMode, setNewPaymentMode] = useState('Cash');
 
@@ -145,8 +148,15 @@ const OrdersPage: React.FC = () => {
   const deliveryBoys = (employees as Employee[]).filter(e => ['DeliveryBoy', 'Employee'].includes(e.role) && e.isActive);
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: string }) => updateOrderStatus(id, status),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['orders'] }); setEditOrder(null); },
+    mutationFn: ({ id, status, notes }: { id: number; status: string; notes?: string }) =>
+      updateOrderStatus(id, status, notes),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orders'] });
+      qc.invalidateQueries({ queryKey: ['deliveries'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      setEditOrder(null);
+      setStatusNote('');
+    },
   });
   const paymentMutation = useMutation({
     mutationFn: ({ id, status, mode }: { id: number; status: string; mode?: string }) => updatePaymentStatus(id, status, mode),
@@ -382,6 +392,7 @@ const OrdersPage: React.FC = () => {
           <Tooltip title="Update Status"><IconButton size="small" sx={{ p: 0.5 }} onClick={() => {
             setEditOrder(p.row);
             setNewStatus(p.row.orderStatus);
+            setStatusNote('');
             setNewPayment(p.row.paymentStatus);
             const lastPayment = p.row.payments && p.row.payments.length > 0 ? p.row.payments[p.row.payments.length - 1] : null;
             const { resolvedMode } = resolvePaymentInfo(p.row.paymentStatus, lastPayment?.paymentMode, p.row.notes);
@@ -826,6 +837,40 @@ const OrdersPage: React.FC = () => {
                 {ORDER_STATUSES.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
               </Select>
             </FormControl>
+
+            {newStatus === 'Partially Delivered' && (
+              <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.75 }}>
+                  📦 Partial Delivery Note (e.g., Ironing delivered first, Dry Cleaning pending):
+                </Typography>
+                <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
+                  {[
+                    'Ironing delivered first; Dry-cleaned clothes pending',
+                    'Dry-cleaned clothes delivered; remaining items pending',
+                  ].map((preset) => (
+                    <Chip
+                      key={preset}
+                      label={preset}
+                      size="small"
+                      clickable
+                      onClick={() => setStatusNote(preset)}
+                      sx={{ fontSize: 10.5, fontWeight: 600 }}
+                    />
+                  ))}
+                </Stack>
+                <TextField
+                  label="Partial Delivery Details (Optional)"
+                  size="small"
+                  fullWidth
+                  multiline
+                  rows={2}
+                  value={statusNote}
+                  onChange={(e) => setStatusNote(e.target.value)}
+                  placeholder="e.g. Ironing clothes given first, dry-cleaned clothes after 2 days"
+                />
+              </Box>
+            )}
+
             <FormControl fullWidth size="small">
               <InputLabel>Payment Status</InputLabel>
               <Select value={newPayment} label="Payment Status" onChange={(e) => setNewPayment(e.target.value)}>
@@ -855,11 +900,18 @@ const OrdersPage: React.FC = () => {
             startIcon={(statusMutation.isPending || paymentMutation.isPending) ? <CircularProgress size={16} color="inherit" /> : undefined}
             onClick={() => {
               if (editOrder) {
-                if (newStatus !== editOrder.orderStatus) statusMutation.mutate({ id: editOrder.id, status: newStatus });
+                if (newStatus !== editOrder.orderStatus || (newStatus === 'Partially Delivered' && statusNote.trim())) {
+                  statusMutation.mutate({ id: editOrder.id, status: newStatus, notes: statusNote });
+                }
                 if (newPayment !== editOrder.paymentStatus || newPayment === 'Paid') {
                   paymentMutation.mutate({ id: editOrder.id, status: newPayment, mode: newPaymentMode });
                 }
-                if (newStatus === editOrder.orderStatus && newPayment === editOrder.paymentStatus && newPayment !== 'Paid') {
+                if (
+                  newStatus === editOrder.orderStatus &&
+                  !(newStatus === 'Partially Delivered' && statusNote.trim()) &&
+                  newPayment === editOrder.paymentStatus &&
+                  newPayment !== 'Paid'
+                ) {
                   setEditOrder(null);
                 }
               }

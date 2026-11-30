@@ -195,8 +195,13 @@ const DeliveriesPage: React.FC = () => {
       if (!o.deliveries || o.deliveries.length === 0) return [];
       const sorted = [...o.deliveries].sort((a, b) => b.id - a.id);
       const d = sorted[0];
+      const effectiveStatus =
+        o.orderStatus === 'Delivered' && (d.deliveryStatus === 'Pending' || d.deliveryStatus === 'OutForDelivery')
+          ? 'Delivered'
+          : d.deliveryStatus;
       return [{
         ...d,
+        deliveryStatus: effectiveStatus,
         id: d.id,
         orderNumber: o.orderNumber,
         customer: o.customer,

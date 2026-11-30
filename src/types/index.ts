@@ -31,6 +31,8 @@ export interface Customer {
   isActive: boolean;
   createdDate: string;
   isServiceable?: boolean;
+  bagsAssigned?: number;
+  bagNotes?: string;
   addresses?: Address[];
 }
 

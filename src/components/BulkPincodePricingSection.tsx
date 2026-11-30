@@ -15,6 +15,7 @@ import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import { applyBulkPincodePricing, deletePincodePrices } from '../api/services';
 import { formatCurrency } from '../utils/export';
 import type { Product, Service, ServicePrice } from '../types';
+import { usePermission } from '../hooks/useAuth';
 import {
   buildBulkPreviewRows,
   buildPincodeSummaryList,
@@ -41,6 +42,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
   onNotify,
 }) => {
   const qc = useQueryClient();
+  const isSuperAdmin = usePermission('SuperAdmin');
 
   const activeServices = useMemo(() => services.filter((s) => s.isActive !== false), [services]);
   const activeProducts = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
@@ -289,7 +291,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                           <EditIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
-                      {!item.isDefault && (
+                      {!item.isDefault && isSuperAdmin && (
                         <Tooltip title={`Delete Pincode ${item.pincode} and all its rules`}>
                           <IconButton
                             size="small"
@@ -487,7 +489,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                     <Chip
                       key={p.id}
                       size="small"
-                      label={`${p.emoji || '👕'} ${p.name}`}
+                      label={p.name}
                       color={checked ? 'primary' : 'default'}
                       variant={checked ? 'filled' : 'outlined'}
                       onClick={() => toggleProductId(p.id)}
@@ -539,7 +541,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                     {previewRows.slice(0, 60).map((row) => (
                       <TableRow key={row.key} hover>
                         <TableCell>{row.serviceName}</TableCell>
-                        <TableCell>{row.productEmoji} {row.productName}</TableCell>
+                        <TableCell>{row.productName}</TableCell>
                         <TableCell align="right">{formatCurrency(row.basePrice)}</TableCell>
                         <TableCell
                           align="right"

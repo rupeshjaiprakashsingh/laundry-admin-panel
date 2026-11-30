@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, IconButton,
   List, ListItemButton, ListItemIcon, ListItemText, Avatar,
   Tooltip, useTheme, alpha, Divider, Chip, Badge, CircularProgress,
+  Popover, Button, Stack,
 } from '@mui/material';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import DoneAllIcon from '@mui/icons-material/DoneAll';
 
 // Icons
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -34,9 +36,24 @@ import ViewCarouselIcon from '@mui/icons-material/ViewCarousel';
 
 import { logout } from '../app/authSlice';
 import { useAuth } from '../hooks/useAuth';
+import { getOrders } from '../api/orders';
+import { buildAdminNotificationsFromOrders } from './adminNotificationsHelper';
 
 const DRAWER_WIDTH = 196;
 const DRAWER_COLLAPSED = 60;
+const READ_NOTIFS_STORAGE_KEY = 'grivana_admin_read_notifications_v1';
+
+function loadReadNotificationIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(READ_NOTIFS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return new Set(parsed);
+  } catch {
+    // ignore storage errors
+  }
+  return new Set();
+}
 
 interface NavItem {
   label: string;
@@ -51,15 +68,15 @@ const navItems: NavItem[] = [
   { label: 'Orders', icon: <ShoppingBagIcon />, path: '/orders' },
   { label: 'Customers', icon: <PeopleIcon />, path: '/customers' },
   { label: 'Employees', icon: <BadgeIcon />, path: '/employees', roles: ['SuperAdmin', 'BranchManager'] },
-  { label: 'Services', icon: <LocalLaundryServiceIcon />, path: '/services', roles: ['SuperAdmin'] },
-  { label: 'Pricing', icon: <AttachMoneyIcon />, path: '/pricing', roles: ['SuperAdmin'] },
-  { label: 'Coupons', icon: <LocalOfferIcon />, path: '/coupons', roles: ['SuperAdmin'] },
-  { label: 'Banners', icon: <ViewCarouselIcon />, path: '/banners', roles: ['SuperAdmin', 'BranchManager'] },
+  { label: 'Services', icon: <LocalLaundryServiceIcon />, path: '/services', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
+  { label: 'Pricing', icon: <AttachMoneyIcon />, path: '/pricing', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
+  { label: 'Coupons', icon: <LocalOfferIcon />, path: '/coupons', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
+  { label: 'Banners', icon: <ViewCarouselIcon />, path: '/banners', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
   { label: 'Pickups', icon: <LocalShippingIcon />, path: '/pickups' },
   { label: 'Deliveries', icon: <DeliveryDiningIcon />, path: '/deliveries' },
   { label: 'Laundry Shops', icon: <StoreIcon />, path: '/laundry-shops', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
-  { label: 'Payments', icon: <PaymentIcon />, path: '/payments', roles: ['SuperAdmin', 'BranchManager'] },
-  { label: 'Reports', icon: <BarChartIcon />, path: '/reports', roles: ['SuperAdmin', 'BranchManager'] },
+  { label: 'Payments', icon: <PaymentIcon />, path: '/payments', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
+  { label: 'Reports', icon: <BarChartIcon />, path: '/reports', roles: ['SuperAdmin', 'BranchManager', 'Employee'] },
   { label: 'Settings', icon: <SettingsIcon />, path: '/settings' },
 ];
 
@@ -337,6 +354,37 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onToggleTheme, isDark }) => {
   const isFetchingCount = useIsFetching();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifAnchorEl, setNotifAnchorEl] = useState<HTMLElement | null>(null);
+  const [readNotifIds, setReadNotifIds] = useState<Set<string>>(loadReadNotificationIds);
+
+  const { data: liveOrders = [] } = useQuery({
+    queryKey: ['orders'],
+    queryFn: getOrders,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: true,
+  });
+
+  const adminNotifications = useMemo(
+    () => buildAdminNotificationsFromOrders(liveOrders, readNotifIds),
+    [liveOrders, readNotifIds],
+  );
+  const unreadNotifCount = useMemo(
+    () => adminNotifications.filter((n) => !n.isRead).length,
+    [adminNotifications],
+  );
+
+  const markNotificationsRead = useCallback((idsToMark: string[]) => {
+    setReadNotifIds((prev) => {
+      const next = new Set(prev);
+      idsToMark.forEach((id) => next.add(id));
+      try {
+        localStorage.setItem(READ_NOTIFS_STORAGE_KEY, JSON.stringify(Array.from(next).slice(-250)));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const handleRefreshAll = useCallback(() => {
     qc.invalidateQueries();
@@ -458,12 +506,94 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onToggleTheme, isDark }) => {
             </Tooltip>
 
             <Tooltip title="Notifications">
-              <IconButton sx={{ color: 'text.secondary' }}>
-                <Badge badgeContent={3} color="error">
+              <IconButton
+                onClick={(e) => setNotifAnchorEl(e.currentTarget)}
+                sx={{ color: 'text.secondary' }}
+              >
+                <Badge badgeContent={unreadNotifCount} color="error">
                   <NotificationsIcon />
                 </Badge>
               </IconButton>
             </Tooltip>
+
+            <Popover
+              open={Boolean(notifAnchorEl)}
+              anchorEl={notifAnchorEl}
+              onClose={() => setNotifAnchorEl(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+              slotProps={{
+                paper: {
+                  sx: { width: 350, maxHeight: 440, borderRadius: 2, mt: 0.75, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
+                },
+              }}
+            >
+              <Box sx={{ p: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid', borderColor: 'divider' }}>
+                <Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: 13.5 }}>
+                    🔔 Admin Notifications
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {unreadNotifCount} unread · {adminNotifications.length} active alert(s)
+                  </Typography>
+                </Box>
+                {unreadNotifCount > 0 && (
+                  <Button
+                    size="small"
+                    startIcon={<DoneAllIcon fontSize="small" />}
+                    onClick={() => markNotificationsRead(adminNotifications.map((n) => n.id))}
+                    sx={{ fontSize: 11, fontWeight: 700, textTransform: 'none' }}
+                  >
+                    Mark all read
+                  </Button>
+                )}
+              </Box>
+              <List disablePadding sx={{ overflowY: 'auto', flex: 1 }}>
+                {adminNotifications.length === 0 ? (
+                  <Box sx={{ p: 3, textAlign: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">
+                      All caught up! No active order, pickup, or delivery alerts.
+                    </Typography>
+                  </Box>
+                ) : (
+                  adminNotifications.map((item) => (
+                    <ListItemButton
+                      key={item.id}
+                      onClick={() => {
+                        markNotificationsRead([item.id]);
+                        setNotifAnchorEl(null);
+                        navigate(item.path);
+                      }}
+                      sx={{
+                        py: 1.1,
+                        px: 1.75,
+                        borderBottom: '1px solid',
+                        borderColor: 'divider',
+                        bgcolor: item.isRead ? 'transparent' : alpha(theme.palette.primary.main, 0.08),
+                      }}
+                    >
+                      <ListItemText
+                        primary={
+                          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography sx={{ fontWeight: item.isRead ? 600 : 800, fontSize: 12.5 }}>
+                              {item.title}
+                            </Typography>
+                            {!item.isRead && (
+                              <Chip label="New" size="small" color="error" sx={{ height: 17, fontSize: 9.5, fontWeight: 800 }} />
+                            )}
+                          </Stack>
+                        }
+                        secondary={
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.2 }}>
+                            {item.subtitle}
+                          </Typography>
+                        }
+                      />
+                    </ListItemButton>
+                  ))
+                )}
+              </List>
+            </Popover>
 
             <Avatar sx={{ width: 34, height: 34, bgcolor: roleColors[user?.role ?? ''] ?? '#6366F1', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
               {user?.fullName?.charAt(0)}
