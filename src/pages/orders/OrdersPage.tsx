@@ -449,8 +449,6 @@ const OrdersPage: React.FC = () => {
     'orders'
   );
 
-  if (error) return <Alert severity="error">Failed to load orders.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -459,6 +457,12 @@ const OrdersPage: React.FC = () => {
         action={{ label: 'Export Excel', icon: <FileDownloadIcon />, onClick: handleExcelExport }}
         secondaryAction={{ label: 'Export PDF', icon: <PictureAsPdfIcon />, onClick: handlePdfExport }}
       />
+
+      {error && (orders as Order[]).length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing orders from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       {/* Bulk Action Bar — shows when rows are selected */}
       {selectedRowIds.ids.size > 0 && (

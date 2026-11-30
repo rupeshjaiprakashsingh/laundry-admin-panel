@@ -219,8 +219,6 @@ const CustomersPage: React.FC = () => {
     },
   ];
 
-  if (error) return <Alert severity="error">Failed to load customers.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -249,6 +247,12 @@ const CustomersPage: React.FC = () => {
             ),
         }}
       />
+
+      {error && customers.length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing customers from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       <Card sx={{ mb: 2 }}>
         <Tabs

@@ -26,8 +26,10 @@ import BannersPage from './pages/banners/BannersPage';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: 2,
+      retryDelay: 1500,
       staleTime: 0,
+      placeholderData: (previousData: unknown) => previousData, // Keep existing data visible during 5s background auto-refreshes
       refetchInterval: 5_000,              // Auto-refresh every 5s across all admin & delivery tabs
       refetchIntervalInBackground: true,   // Keep auto-refresh active
       refetchOnWindowFocus: 'always',      // Immediately refresh when switching tabs / windows

@@ -328,8 +328,6 @@ const DeliveriesPage: React.FC = () => {
     },
   ];
 
-  if (error) return <Alert severity="error">Failed to load deliveries.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -337,6 +335,12 @@ const DeliveriesPage: React.FC = () => {
         subtitle={`${allDeliveries.length} deliveries · ${unassignedReadyOrders.length} orders ready to assign`}
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Deliveries' }]}
       />
+
+      {error && allDeliveries.length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing deliveries from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       {/* ── Overview Stat Strip ─────────────────────────────────────── */}
       <Grid container spacing={2} sx={{ mb: 2 }}>

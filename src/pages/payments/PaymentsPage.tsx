@@ -191,8 +191,6 @@ const PaymentsPage: React.FC = () => {
     },
   ];
 
-  if (error) return <Alert severity="error">Failed to load payment data.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -200,6 +198,12 @@ const PaymentsPage: React.FC = () => {
         subtitle="Track cash collections, GPay/UPI transfers, and pending order payments in real-time"
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Payments' }]}
       />
+
+      {error && allRows.length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing payment data from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       {/* 4 Stat Cards: Total, Cash, UPI, Pending */}
       <Grid container spacing={2.5} sx={{ mb: 3 }}>

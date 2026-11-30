@@ -177,8 +177,6 @@ const PickupsPage: React.FC = () => {
     },
   ];
 
-  if (error) return <Alert severity="error">Failed to load pickup requests.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -186,6 +184,12 @@ const PickupsPage: React.FC = () => {
         subtitle={`${filtered.length} pickup requests`}
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Pickups' }]}
       />
+
+      {error && filtered.length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing pickup requests from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ p: 2 }}>

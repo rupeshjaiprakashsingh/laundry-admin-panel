@@ -58,7 +58,7 @@ const ReportsPage: React.FC = () => {
   const [rateCardDialogOpen, setRateCardDialogOpen] = useState(false);
   const [inspectOrder, setInspectOrder] = useState<OrderFinancialBreakdown | null>(null);
 
-  const { data: orders = [], isLoading: oL, error: oE } = useQuery({ queryKey: ['orders'], queryFn: getOrders });
+  const { data: orders = [], isLoading: oL, error: oE, refetch: refetchOrders } = useQuery({ queryKey: ['orders'], queryFn: getOrders });
   const { data: customers = [] } = useQuery({ queryKey: ['customers'], queryFn: getCustomers });
 
   const filteredOrders = useMemo(() => {
@@ -465,8 +465,6 @@ const ReportsPage: React.FC = () => {
     },
   ];
 
-  if (oE) return <Alert severity="error">Failed to load report data.</Alert>;
-
   return (
     <Box>
       <PageHeader
@@ -474,6 +472,20 @@ const ReportsPage: React.FC = () => {
         subtitle="Track how much needs to be paid to Laundry (L-Price), Grivana Profit (G-Price vs L-Price), and GST on Platform Fees & Delivery Charges"
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Reports' }]}
       />
+
+      {oE && (orders as Order[]).length === 0 && (
+        <Alert
+          severity="warning"
+           sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => refetchOrders()}>
+              Retry Now
+            </Button>
+          }
+        >
+          Syncing report data from server... If the backend just restarted, it will load automatically in a few seconds.
+        </Alert>
+      )}
 
       <Card sx={{ mb: 2 }}>
         <Tabs
@@ -491,7 +503,7 @@ const ReportsPage: React.FC = () => {
         {/* Shared Filter Bar for Financial & GST Reports */}
         {tab !== 2 && (
           <Box sx={{ p: 1.5 }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.25} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}>
               <TextField
                 size="small"
                 placeholder="Search order #, customer, shop..."

@@ -99,11 +99,15 @@ const DashboardPage: React.FC = () => {
     },
   };
 
-  if (error) return <Alert severity="error">Failed to load dashboard stats. Is the backend running?</Alert>;
-
   return (
     <Box>
       <PageHeader title="Dashboard" subtitle="Welcome back! Here's what's happening today." />
+
+      {error && !data && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Syncing dashboard stats from server... Auto-retrying in the background.
+        </Alert>
+      )}
 
       {/* Stat Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
