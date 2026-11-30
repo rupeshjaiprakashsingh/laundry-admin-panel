@@ -63,3 +63,46 @@ test('buildBulkPreviewRows computes before/after prices and diff amounts for all
   assert.equal(drySaree.diffAmount, -20);
   assert.equal(drySaree.newPrice, 180);
 });
+
+test('buildBulkPreviewRows supports inline Default Price and New Pincode Price editing with 0% or +% adjustment', () => {
+  const services = [
+    { id: 1, serviceName: 'Press / Ironing', serviceType: 'Ironing', price: 15, isActive: true },
+  ];
+  const products = [
+    { id: 10, name: 'Shirt', emoji: '', isActive: true },
+    { id: 20, name: 'Suit / Blazer', emoji: '', isActive: true },
+  ];
+  const prices = [];
+
+  // Admin edits Shirt Default Price to 13 and Suit/Blazer Default Price to 110, then sets 0% increase
+  const rowsAtZeroPct = buildBulkPreviewRows(
+    services,
+    products,
+    prices,
+    [1],
+    [10, 20],
+    0,
+    { '1_10': 13, '1_20': 110 },
+    {},
+  );
+  assert.equal(rowsAtZeroPct[0].basePrice, 13);
+  assert.equal(rowsAtZeroPct[0].newPrice, 13);
+  assert.equal(rowsAtZeroPct[0].isBaseOverridden, true);
+
+  assert.equal(rowsAtZeroPct[1].basePrice, 110);
+  assert.equal(rowsAtZeroPct[1].newPrice, 110);
+
+  // Admin changes percentage to +10% -> edited Default Prices (13 and 110) automatically adjust to 14.3 and 121
+  const rowsAtTenPct = buildBulkPreviewRows(
+    services,
+    products,
+    prices,
+    [1],
+    [10, 20],
+    10,
+    { '1_10': 13, '1_20': 110 },
+    {},
+  );
+  assert.equal(rowsAtTenPct[0].newPrice, 14.3);
+  assert.equal(rowsAtTenPct[1].newPrice, 121);
+});

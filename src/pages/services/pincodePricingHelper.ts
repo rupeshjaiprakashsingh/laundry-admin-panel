@@ -21,6 +21,8 @@ export interface BulkPricePreviewRow {
   basePrice: number;
   diffAmount: number;
   newPrice: number;
+  isBaseOverridden?: boolean;
+  isNewPriceOverridden?: boolean;
 }
 
 /**
@@ -113,7 +115,8 @@ export function buildPincodeSummaryList(prices: ServicePrice[]): PincodeGroupSum
 }
 
 /**
- * Generates live before/after calculation preview rows for selected Services & Products.
+ * Generates live before/after calculation preview rows for selected Services & Products,
+ * supporting inline per-row Default Price overrides (customBasePrices) and New Price overrides (customNewPrices).
  */
 export function buildBulkPreviewRows(
   services: Service[],
@@ -122,12 +125,20 @@ export function buildBulkPreviewRows(
   selectedServiceIds: number[],
   selectedProductIds: number[],
   percentageChange: number,
+  customBasePrices: Record<string, number> = {},
+  customNewPrices: Record<string, number> = {},
 ): BulkPricePreviewRow[] {
   const defaultPriceMap = new Map<string, number>();
+  const fallbackComboPriceMap = new Map<string, number>();
+
   for (const r of prices) {
     const pin = (r.pincode || 'DEFAULT').trim().toUpperCase();
-    if (pin === 'DEFAULT') {
-      defaultPriceMap.set(`${r.serviceId}_${r.productId}`, Number(r.price) || 0);
+    const key = `${r.serviceId}_${r.productId}`;
+    const priceNum = Number(r.price) || 0;
+    if (pin === 'DEFAULT' && priceNum > 0) {
+      defaultPriceMap.set(key, priceNum);
+    } else if (priceNum > 0 && !fallbackComboPriceMap.has(key)) {
+      fallbackComboPriceMap.set(key, priceNum);
     }
   }
 
@@ -141,8 +152,20 @@ export function buildBulkPreviewRows(
   for (const s of targetServices) {
     for (const p of targetProducts) {
       const key = `${s.id}_${p.id}`;
-      const basePrice = defaultPriceMap.get(key) ?? (Number(s.price) > 0 ? Number(s.price) : 15);
-      const newPrice = calculateAdjustedPrice(basePrice, percentageChange);
+      const isBaseOverridden =
+        customBasePrices[key] !== undefined && Number(customBasePrices[key]) > 0;
+      const basePrice = isBaseOverridden
+        ? Number(customBasePrices[key])
+        : (defaultPriceMap.get(key) ??
+           fallbackComboPriceMap.get(key) ??
+           (Number(s.price) > 0 ? Number(s.price) : 15));
+
+      const isNewPriceOverridden =
+        customNewPrices[key] !== undefined && Number(customNewPrices[key]) > 0;
+      const newPrice = isNewPriceOverridden
+        ? Math.round(Number(customNewPrices[key]) * 100) / 100
+        : calculateAdjustedPrice(basePrice, percentageChange);
+
       const diffAmount = Math.round((newPrice - basePrice) * 100) / 100;
       rows.push({
         key,
@@ -150,10 +173,12 @@ export function buildBulkPreviewRows(
         serviceName: s.serviceName,
         productId: p.id,
         productName: p.name,
-        productEmoji: p.emoji || '👕',
+        productEmoji: '',
         basePrice,
         diffAmount,
         newPrice,
+        isBaseOverridden,
+        isNewPriceOverridden,
       });
     }
   }

@@ -28,6 +28,14 @@ export const updateServicePrice = (id: number, data: Partial<ServicePrice>) =>
 export const deleteServicePrice = (id: number) =>
   api.delete(`/services/admin/prices/${id}`).then((r) => r.data);
 
+export interface BulkPincodeItemOverride {
+  serviceId: number;
+  productId: number;
+  basePrice?: number;
+  newPrice?: number;
+  updateDefault?: boolean;
+}
+
 export interface BulkPincodePricingPayload {
   pincode: string;
   previousPincode?: string;
@@ -36,6 +44,7 @@ export interface BulkPincodePricingPayload {
   productIds?: number[];
   basePincode?: string;
   isActive?: boolean;
+  itemOverrides?: BulkPincodeItemOverride[];
 }
 
 export const applyBulkPincodePricing = (data: BulkPincodePricingPayload) =>
