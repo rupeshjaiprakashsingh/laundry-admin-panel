@@ -14,6 +14,8 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import SaveIcon from '@mui/icons-material/Save';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import {
   applyBulkPincodePricing,
   deletePincodePrices,
@@ -25,6 +27,7 @@ import { usePermission } from '../hooks/useAuth';
 import {
   buildBulkPreviewRows,
   buildPincodeSummaryList,
+  getOfficialSheetDefaultPrice,
   type PincodeGroupSummary,
 } from '../pages/services/pincodePricingHelper';
 
@@ -62,12 +65,15 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
   const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
   const [deleteTargetPincode, setDeleteTargetPincode] = useState<string | null>(null);
 
-  // Per-row editable Default Price & New Pincode Price state
+  // Per-row editable Default Price & New Pincode Price state (with string draft state so backspace/clear never snaps back!)
   const [customBasePrices, setCustomBasePrices] = useState<Record<string, number>>({});
+  const [draftBaseTexts, setDraftBaseTexts] = useState<Record<string, string>>({});
   const [customNewPrices, setCustomNewPrices] = useState<Record<string, number>>({});
+  const [draftNewTexts, setDraftNewTexts] = useState<Record<string, string>>({});
   const [alsoSaveDefaultPrices, setAlsoSaveDefaultPrices] = useState<boolean>(true);
   const [previewServiceFilter, setPreviewServiceFilter] = useState<number | 'ALL'>('ALL');
   const [previewClothSearch, setPreviewClothSearch] = useState<string>('');
+  const [defaultSavedBanner, setDefaultSavedBanner] = useState<string>('');
 
   const numericPct = useMemo(() => {
     const parsed = parseFloat(percentageInput);
@@ -111,6 +117,26 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
 
   const editedCount = Object.keys(customBasePrices).length + Object.keys(customNewPrices).length;
 
+  // Mutation 1: Save Default Prices ONLY (keeps dialog open so user can immediately add a pincode & % after saving default prices!)
+  const saveDefaultOnlyMutation = useMutation({
+    mutationFn: applyBulkPincodePricing,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['service-prices'] });
+      const msg = `✅ Saved ${res?.totalRulesApplied || previewRows.length} Default Prices to database! Now you can enter a Pincode (e.g. 421103) and set its % (0%, +5%, +10%, -10%) to add the pincode.`;
+      setDefaultSavedBanner(msg);
+      onNotify(`Default Prices saved (${res?.totalRulesApplied || previewRows.length} items updated)!`, 'success');
+      if (editingOriginalPincode === 'DEFAULT') {
+        setDialogOpen(false);
+        setEditingOriginalPincode(null);
+      }
+    },
+    onError: (e: any) => {
+      const msg = e?.response?.data?.message || 'Failed to save Default Prices';
+      onNotify(Array.isArray(msg) ? msg.join(', ') : msg, 'error');
+    },
+  });
+
+  // Mutation 2: Apply Pincode + Percentage (and also save edited Default Prices)
   const bulkApplyMutation = useMutation({
     mutationFn: applyBulkPincodePricing,
     onSuccess: (res) => {
@@ -118,10 +144,13 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
       setDialogOpen(false);
       setEditingOriginalPincode(null);
       setCustomBasePrices({});
+      setDraftBaseTexts({});
       setCustomNewPrices({});
+      setDraftNewTexts({});
+      setDefaultSavedBanner('');
       const actionText = editingOriginalPincode ? 'updated' : 'added into service';
       const defInfo = res?.defaultUpdatedCount
-        ? ` (and updated ${res.defaultUpdatedCount} Default prices)`
+        ? ` (and saved ${res.defaultUpdatedCount} Default prices)`
         : '';
       onNotify(
         `Pincode ${res?.pincode || pincodeInput} ${actionText} successfully (${res?.totalRulesApplied || previewRows.length} item prices applied)${defInfo}!`,
@@ -154,14 +183,21 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
     },
   });
 
+  const resetDraftStates = () => {
+    setCustomBasePrices({});
+    setDraftBaseTexts({});
+    setCustomNewPrices({});
+    setDraftNewTexts({});
+    setDefaultSavedBanner('');
+  };
+
   const openAddNewPincode = () => {
     setEditingOriginalPincode(null);
     setPincodeInput('');
     setPercentageInput('0');
     setSelectedServiceIds(activeServices.map((s) => s.id));
     setSelectedProductIds(activeProducts.map((p) => p.id));
-    setCustomBasePrices({});
-    setCustomNewPrices({});
+    resetDraftStates();
     setAlsoSaveDefaultPrices(true);
     setPreviewServiceFilter('ALL');
     setPreviewClothSearch('');
@@ -169,20 +205,15 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
   };
 
   const openEditDefaultPrices = () => {
-    const defSummary = pincodeSummaries.find((p) => p.isDefault);
     setEditingOriginalPincode('DEFAULT');
     setPincodeInput('DEFAULT');
     setPercentageInput('0');
     setSelectedServiceIds(activeServices.map((s) => s.id));
     setSelectedProductIds(activeProducts.map((p) => p.id));
-    setCustomBasePrices({});
-    setCustomNewPrices({});
+    resetDraftStates();
     setAlsoSaveDefaultPrices(true);
     setPreviewServiceFilter('ALL');
     setPreviewClothSearch('');
-    if (defSummary) {
-      // Ready to edit all DEFAULT prices
-    }
     setDialogOpen(true);
   };
 
@@ -196,8 +227,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
     setSelectedProductIds(
       summary.productIds.length > 0 ? summary.productIds : activeProducts.map((p) => p.id),
     );
-    setCustomBasePrices({});
-    setCustomNewPrices({});
+    resetDraftStates();
     setAlsoSaveDefaultPrices(true);
     setPreviewServiceFilter('ALL');
     setPreviewClothSearch('');
@@ -217,42 +247,117 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
   };
 
   const handleEditRowDefaultPrice = (key: string, valueStr: string) => {
+    setDraftBaseTexts((prev) => ({ ...prev, [key]: valueStr }));
     const num = parseFloat(valueStr);
-    setCustomBasePrices((prev) => {
-      const next = { ...prev };
-      if (Number.isNaN(num) || num <= 0) {
+    if (!Number.isNaN(num) && num > 0) {
+      setCustomBasePrices((prev) => ({ ...prev, [key]: num }));
+      // Clear manual newPrice override for this row so New Pincode Price automatically recalculates from the edited Default Price + %
+      setCustomNewPrices((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
         delete next[key];
-      } else {
-        next[key] = num;
+        return next;
+      });
+      setDraftNewTexts((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const handleBlurRowDefaultPrice = (key: string) => {
+    const raw = draftBaseTexts[key];
+    if (raw !== undefined) {
+      const num = parseFloat(raw);
+      if (Number.isNaN(num) || num <= 0) {
+        // Restore display if left blank on blur
+        setDraftBaseTexts((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
       }
-      return next;
-    });
-    // Clear manual newPrice override for this row so New Pincode Price automatically recalculates from the edited Default Price + %
-    setCustomNewPrices((prev) => {
-      if (!(key in prev)) return prev;
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
+    }
   };
 
   const handleEditRowNewPrice = (key: string, valueStr: string) => {
+    setDraftNewTexts((prev) => ({ ...prev, [key]: valueStr }));
     const num = parseFloat(valueStr);
-    setCustomNewPrices((prev) => {
-      const next = { ...prev };
+    if (!Number.isNaN(num) && num > 0) {
+      setCustomNewPrices((prev) => ({ ...prev, [key]: num }));
+    }
+  };
+
+  const handleBlurRowNewPrice = (key: string) => {
+    const raw = draftNewTexts[key];
+    if (raw !== undefined) {
+      const num = parseFloat(raw);
       if (Number.isNaN(num) || num <= 0) {
-        delete next[key];
-      } else {
-        next[key] = num;
+        setDraftNewTexts((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
       }
-      return next;
+    }
+  };
+
+  const handleAutoFillSheetDefaultRates = () => {
+    const nextBase: Record<string, number> = {};
+    const nextTexts: Record<string, string> = {};
+    for (const s of activeServices) {
+      for (const p of activeProducts) {
+        const key = `${s.id}_${p.id}`;
+        const sheetPrice = getOfficialSheetDefaultPrice(
+          s.serviceName,
+          s.serviceType,
+          p.name,
+          s.price,
+        );
+        nextBase[key] = sheetPrice;
+        nextTexts[key] = String(sheetPrice);
+      }
+    }
+    setCustomBasePrices(nextBase);
+    setDraftBaseTexts(nextTexts);
+    setCustomNewPrices({});
+    setDraftNewTexts({});
+    onNotify('Loaded official Pricing-Nov2026 sheet rates into Default Prices! Click "Save Default Prices Now" to save them.', 'success');
+  };
+
+  // Saves all current Default Prices to the DEFAULT rules in the database right now
+  const handleSaveDefaultPricesOnly = () => {
+    if (selectedServiceIds.length === 0 || selectedProductIds.length === 0) {
+      onNotify('Please select at least one service and one product', 'error');
+      return;
+    }
+
+    const itemOverrides: BulkPincodeItemOverride[] = previewRows.map((row) => ({
+      serviceId: row.serviceId,
+      productId: row.productId,
+      basePrice: row.basePrice,
+      newPrice: row.basePrice,
+      updateDefault: true,
+    }));
+
+    saveDefaultOnlyMutation.mutate({
+      pincode: 'DEFAULT',
+      percentageChange: 0,
+      serviceIds: selectedServiceIds,
+      productIds: selectedProductIds,
+      basePincode: 'DEFAULT',
+      isActive: true,
+      itemOverrides,
     });
   };
 
   const handleSaveBulkPincode = () => {
     const cleanPin = pincodeInput.trim().toUpperCase();
-    if (!cleanPin) {
-      onNotify('Please enter a pincode (e.g. 421103 or DEFAULT)', 'error');
+    // If user didn't enter a pincode yet, save Default Prices directly so their work is never lost!
+    if (!cleanPin || cleanPin === 'DEFAULT') {
+      handleSaveDefaultPricesOnly();
       return;
     }
     if (selectedServiceIds.length === 0 || selectedProductIds.length === 0) {
@@ -264,23 +369,19 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
       return;
     }
 
-    const itemOverrides: BulkPincodeItemOverride[] = [];
-    for (const row of previewRows) {
-      if (row.isBaseOverridden || row.isNewPriceOverridden) {
-        itemOverrides.push({
-          serviceId: row.serviceId,
-          productId: row.productId,
-          basePrice: row.isBaseOverridden ? row.basePrice : undefined,
-          newPrice: row.isNewPriceOverridden ? row.newPrice : row.newPrice,
-          updateDefault: alsoSaveDefaultPrices,
-        });
-      }
-    }
+    // Always send all previewRows in itemOverrides so the exact Default Price and New Pincode Price shown in the table are saved!
+    const itemOverrides: BulkPincodeItemOverride[] = previewRows.map((row) => ({
+      serviceId: row.serviceId,
+      productId: row.productId,
+      basePrice: row.basePrice,
+      newPrice: row.newPrice,
+      updateDefault: alsoSaveDefaultPrices,
+    }));
 
     bulkApplyMutation.mutate({
       pincode: cleanPin,
       previousPincode:
-        editingOriginalPincode && editingOriginalPincode !== cleanPin
+        editingOriginalPincode && editingOriginalPincode !== cleanPin && editingOriginalPincode !== 'DEFAULT'
           ? editingOriginalPincode
           : undefined,
       percentageChange: numericPct,
@@ -288,9 +389,12 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
       productIds: selectedProductIds,
       basePincode: 'DEFAULT',
       isActive: true,
-      ...(itemOverrides.length > 0 ? { itemOverrides } : {}),
+      itemOverrides,
     });
   };
+
+  const hasCustomPincodeTyped =
+    Boolean(pincodeInput.trim()) && pincodeInput.trim().toUpperCase() !== 'DEFAULT';
 
   return (
     <Card sx={{ mb: 2, border: '1.5px solid', borderColor: 'primary.light' }}>
@@ -303,7 +407,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
           <Box>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Typography sx={{ fontWeight: 800, fontSize: '0.9rem', color: 'primary.main' }}>
-                📍 Serviceable Pincodes &amp; Bulk % Price Manager
+                📍 Serviceable Pincodes &amp; Default / Bulk % Price Manager
               </Typography>
               <Chip
                 label={`${pincodeSummaries.filter((p) => !p.isDefault).length} Custom Pincodes`}
@@ -313,7 +417,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
               />
             </Stack>
             <Typography variant="caption" color="text.secondary">
-              Edit Default Prices or add a new pincode (e.g. 421103) across All Services &amp; All Products with a +% increase, -% decrease, or 0% (Default price).
+              Step 1: Set or edit your Default Prices → Step 2: Add any Pincode (e.g. 421103) with 0%, +% increase, or -% decrease.
             </Typography>
           </Box>
 
@@ -335,7 +439,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
               onClick={openEditDefaultPrices}
               sx={{ fontWeight: 700 }}
             >
-              Edit Default Prices
+              1. Set / Edit Default Prices
             </Button>
             <Button
               size="small"
@@ -344,7 +448,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
               onClick={openAddNewPincode}
               sx={{ fontWeight: 700 }}
             >
-              + Add New Pincode (% Pricing)
+              + 2. Add New Pincode (% Pricing)
             </Button>
           </Stack>
         </Stack>
@@ -446,33 +550,39 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="md" fullWidth>
         <DialogTitle sx={{ fontWeight: 800 }}>
           {editingOriginalPincode === 'DEFAULT'
-            ? '✏️ Edit DEFAULT Base Prices Across Services & Clothes'
+            ? '✏️ Step 1: Set & Save DEFAULT Base Prices Across Services & Clothes'
             : editingOriginalPincode
             ? `✏️ Edit Pincode ${editingOriginalPincode} — Default Price & % Price Adjustment`
-            : '📍 Add New Pincode to Services (Bulk % Pricing & Editable Default Prices)'}
+            : '📍 Set Default Prices & Add Pincode with % Increase / Decrease'}
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <Alert severity="info" sx={{ py: 0.75 }}>
-              You can <strong>edit any cloth's Default Price (₹)</strong> or <strong>New Pincode Price (₹)</strong> directly inside the table below, and click <strong>0% (Default Price)</strong> or any <strong>+% / -%</strong> adjustment!
-            </Alert>
+            {defaultSavedBanner ? (
+              <Alert severity="success" sx={{ fontWeight: 700 }} onClose={() => setDefaultSavedBanner('')}>
+                {defaultSavedBanner}
+              </Alert>
+            ) : (
+              <Alert severity="info" sx={{ py: 0.75 }}>
+                <strong>How to use:</strong> ① Edit any <strong>Default Price (₹)</strong> in the table below (or click <em>Load Pricing Sheet Default Rates</em>) and click <strong>💾 Save Default Prices Now</strong> → ② Enter a <strong>Pincode</strong> (e.g. <strong>421103</strong>), choose <strong>0%</strong> or any <strong>+% / -%</strong>, and click <strong>Apply &amp; Add Pincode</strong>!
+              </Alert>
+            )}
 
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 5 }}>
                 <TextField
                   fullWidth
                   size="small"
-                  label="Serviceable Pincode *"
+                  label="Serviceable Pincode (e.g. 421103)"
                   value={pincodeInput}
                   onChange={(e) => setPincodeInput(e.target.value.toUpperCase())}
-                  placeholder="e.g. 421103"
+                  placeholder="Enter Pincode e.g. 421103 (or leave blank to save Default only)"
                   disabled={editingOriginalPincode === 'DEFAULT'}
                   helperText={
                     editingOriginalPincode === 'DEFAULT'
-                      ? 'Editing base DEFAULT reference prices'
-                      : editingOriginalPincode
-                      ? 'You can also edit this pincode to fix a typo'
-                      : 'Enter 6-digit pincode to make serviceable (or DEFAULT)'
+                      ? 'Saving directly to DEFAULT base reference prices'
+                      : hasCustomPincodeTyped
+                      ? `Will save Default Prices + apply ${numericPct >= 0 ? `+${numericPct}%` : `${numericPct}%`} to Pincode ${pincodeInput.trim()}`
+                      : 'Leave blank if you want to save Default Prices first, or enter a 6-digit Pincode'
                   }
                 />
               </Grid>
@@ -485,8 +595,8 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                   value={percentageInput}
                   onChange={(e) => {
                     setPercentageInput(e.target.value);
-                    // Clear customNewPrices when user changes % so all rows recalculate from their Default Price + new %
                     setCustomNewPrices({});
+                    setDraftNewTexts({});
                   }}
                   placeholder="e.g. 0 for Default Price, 10 for +10%, -10 for -10%"
                   helperText={
@@ -494,7 +604,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                       ? `📈 +${numericPct}% extra added to Default Price of each cloth`
                       : numericPct < 0
                       ? `📉 ${numericPct}% subtracted (discount) from Default Price of each cloth`
-                      : '✅ 0% — Exact same prices as Default Price (including any Default Prices you edit below)'
+                      : '✅ 0% — Exact same prices as Default Price'
                   }
                 />
               </Grid>
@@ -528,6 +638,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                       onClick={() => {
                         setPercentageInput(String(preset));
                         setCustomNewPrices({});
+                        setDraftNewTexts({});
                       }}
                       sx={{ fontWeight: 700, cursor: 'pointer' }}
                     />
@@ -647,39 +758,55 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
               >
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
-                    3. Edit Default Price or New Pincode Price for {pincodeInput.trim() || '...'} ({visiblePreviewRows.length} of {previewRows.length} items)
+                    3. Edit Default Price or New Pincode Price ({visiblePreviewRows.length} of {previewRows.length} items)
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Type directly in the <strong>Default Price (₹)</strong> or <strong>New Pincode Price (₹)</strong> boxes below to customize any item.
+                    Edit any <strong>Default Price (₹)</strong> box below and click <strong>💾 Save Default Prices Now</strong>, then enter your Pincode &amp; %!
                   </Typography>
                 </Box>
 
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="secondary"
+                    startIcon={<AutoFixHighIcon />}
+                    onClick={handleAutoFillSheetDefaultRates}
+                    sx={{ fontWeight: 700, textTransform: 'none' }}
+                  >
+                    Load Pricing Sheet Default Rates
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    startIcon={
+                      saveDefaultOnlyMutation.isPending ? (
+                        <CircularProgress size={14} color="inherit" />
+                      ) : (
+                        <SaveIcon />
+                      )
+                    }
+                    disabled={
+                      selectedServiceIds.length === 0 ||
+                      selectedProductIds.length === 0 ||
+                      saveDefaultOnlyMutation.isPending
+                    }
+                    onClick={handleSaveDefaultPricesOnly}
+                    sx={{ fontWeight: 700, textTransform: 'none' }}
+                  >
+                    Save Default Prices Now
+                  </Button>
                   {editedCount > 0 && (
                     <Button
                       size="small"
                       color="warning"
                       startIcon={<RestartAltIcon />}
-                      onClick={() => {
-                        setCustomBasePrices({});
-                        setCustomNewPrices({});
-                      }}
+                      onClick={resetDraftStates}
                     >
-                      Reset Edits ({editedCount})
+                      Reset
                     </Button>
                   )}
-                  <Chip
-                    label={
-                      numericPct > 0
-                        ? `+${numericPct}% Increase`
-                        : numericPct < 0
-                        ? `${numericPct}% Decrease`
-                        : '0% (Default Price)'
-                    }
-                    size="small"
-                    color={numericPct > 0 ? 'warning' : numericPct < 0 ? 'success' : 'primary'}
-                    sx={{ fontWeight: 800 }}
-                  />
                 </Stack>
               </Stack>
 
@@ -709,7 +836,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                   onChange={(e) => setPreviewClothSearch(e.target.value)}
                   sx={{ flex: 1 }}
                 />
-                {pincodeInput.trim().toUpperCase() !== 'DEFAULT' && (
+                {hasCustomPincodeTyped && (
                   <FormControlLabel
                     control={
                       <Checkbox
@@ -720,7 +847,7 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                     }
                     label={
                       <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                        Also save edited Default Prices to DEFAULT
+                        Also save Default Prices to DEFAULT
                       </Typography>
                     }
                   />
@@ -760,9 +887,20 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                           <TextField
                             size="small"
                             type="number"
-                            value={customBasePrices[row.key] !== undefined ? customBasePrices[row.key] : row.basePrice}
+                            value={
+                              draftBaseTexts[row.key] !== undefined
+                                ? draftBaseTexts[row.key]
+                                : row.basePrice
+                            }
                             onChange={(e) => handleEditRowDefaultPrice(row.key, e.target.value)}
-                            slotProps={{ htmlInput: { min: 1, step: '0.5', style: { textAlign: 'right', fontWeight: 700, padding: '4px 8px' } } }}
+                            onBlur={() => handleBlurRowDefaultPrice(row.key)}
+                            slotProps={{
+                              htmlInput: {
+                                min: 1,
+                                step: '0.5',
+                                style: { textAlign: 'right', fontWeight: 700, padding: '4px 8px' },
+                              },
+                            }}
                             sx={{
                               width: 110,
                               '& .MuiOutlinedInput-root': {
@@ -794,9 +932,20 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
                           <TextField
                             size="small"
                             type="number"
-                            value={customNewPrices[row.key] !== undefined ? customNewPrices[row.key] : row.newPrice}
+                            value={
+                              draftNewTexts[row.key] !== undefined
+                                ? draftNewTexts[row.key]
+                                : row.newPrice
+                            }
                             onChange={(e) => handleEditRowNewPrice(row.key, e.target.value)}
-                            slotProps={{ htmlInput: { min: 1, step: '0.5', style: { textAlign: 'right', fontWeight: 800, color: '#059669', padding: '4px 8px' } } }}
+                            onBlur={() => handleBlurRowNewPrice(row.key)}
+                            slotProps={{
+                              htmlInput: {
+                                min: 1,
+                                step: '0.5',
+                                style: { textAlign: 'right', fontWeight: 800, color: '#059669', padding: '4px 8px' },
+                              },
+                            }}
                             sx={{
                               width: 115,
                               '& .MuiOutlinedInput-root': {
@@ -813,29 +962,54 @@ const BulkPincodePricingSection: React.FC<BulkPincodePricingSectionProps> = ({
             </Box>
           </Stack>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ justifyContent: 'space-between', px: 2.5, py: 1.5, flexWrap: 'wrap', gap: 1 }}>
           <Button
-            variant="contained"
-            onClick={handleSaveBulkPincode}
+            variant="outlined"
+            color="success"
+            startIcon={
+              saveDefaultOnlyMutation.isPending ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : (
+                <SaveIcon />
+              )
+            }
             disabled={
-              !pincodeInput.trim() ||
               selectedServiceIds.length === 0 ||
               selectedProductIds.length === 0 ||
+              saveDefaultOnlyMutation.isPending ||
               bulkApplyMutation.isPending
             }
-            startIcon={
-              bulkApplyMutation.isPending ? (
-                <CircularProgress size={16} color="inherit" />
-              ) : undefined
-            }
+            onClick={handleSaveDefaultPricesOnly}
+            sx={{ fontWeight: 700, textTransform: 'none' }}
           >
-            {editingOriginalPincode === 'DEFAULT'
-              ? `Save Default Prices (${previewRows.length} items)`
-              : editingOriginalPincode
-              ? `Save Changes (${previewRows.length} items)`
-              : `Apply & Make Pincode ${pincodeInput.trim() || ''} Serviceable (${previewRows.length} items)`}
+            Step 1: Save Default Prices ({previewRows.length} items)
           </Button>
+
+          <Stack direction="row" spacing={1}>
+            <Button onClick={() => setDialogOpen(false)}>Close</Button>
+            <Button
+              variant="contained"
+              onClick={handleSaveBulkPincode}
+              disabled={
+                selectedServiceIds.length === 0 ||
+                selectedProductIds.length === 0 ||
+                bulkApplyMutation.isPending ||
+                saveDefaultOnlyMutation.isPending
+              }
+              startIcon={
+                bulkApplyMutation.isPending || saveDefaultOnlyMutation.isPending ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : undefined
+              }
+              sx={{ fontWeight: 700, textTransform: 'none' }}
+            >
+              {editingOriginalPincode === 'DEFAULT' || !hasCustomPincodeTyped
+                ? `Save Default Prices (${previewRows.length} items)`
+                : editingOriginalPincode
+                ? `Save Default & Update Pincode ${pincodeInput.trim()} (${previewRows.length} items)`
+                : `Step 2: Save Default & Add Pincode ${pincodeInput.trim()} (${previewRows.length} items)`}
+            </Button>
+          </Stack>
         </DialogActions>
       </Dialog>
 

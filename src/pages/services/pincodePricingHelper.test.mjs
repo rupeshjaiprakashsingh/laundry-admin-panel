@@ -4,6 +4,7 @@ import {
   buildBulkPreviewRows,
   buildPincodeSummaryList,
   calculateAdjustedPrice,
+  getOfficialSheetDefaultPrice,
 } from './pincodePricingHelper.ts';
 
 test('calculateAdjustedPrice increases and decreases default prices by percentage accurately', () => {
@@ -105,4 +106,12 @@ test('buildBulkPreviewRows supports inline Default Price and New Pincode Price e
   );
   assert.equal(rowsAtTenPct[0].newPrice, 14.3);
   assert.equal(rowsAtTenPct[1].newPrice, 121);
+});
+
+test('getOfficialSheetDefaultPrice resolves official Pricing-Nov2026 G-Price for Ironing, Priority, and Dry Cleaning', () => {
+  assert.equal(getOfficialSheetDefaultPrice('Steam Press', 'Press / Ironing', 'Shirt'), 13);
+  assert.equal(getOfficialSheetDefaultPrice('Steam Press', 'Press / Ironing', 'Suit / Blazer'), 110);
+  assert.equal(getOfficialSheetDefaultPrice('Steam Press', 'Press / Ironing', 'Sweater'), 40);
+  assert.equal(getOfficialSheetDefaultPrice('Grivana Priority', 'Grivana Priority', 'Shirt'), 18);
+  assert.equal(getOfficialSheetDefaultPrice('Dry Cleaning', 'Dry Cleaning', 'Saree'), 310);
 });
