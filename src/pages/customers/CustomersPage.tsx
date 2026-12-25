@@ -3,6 +3,7 @@ import {
   Box, Card, TextField, Chip, Typography, IconButton, Tooltip, Grid,
   Dialog, DialogTitle, DialogContent, DialogActions, Button,
   Alert, Stack, InputAdornment, Divider, Tabs, Tab, Snackbar, CircularProgress,
+  MenuItem, Select, FormControl, InputLabel, Checkbox, FormControlLabel,
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,10 +15,25 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
+import ChatIcon from '@mui/icons-material/Chat';
+import SendIcon from '@mui/icons-material/Send';
+import DoneAllIcon from '@mui/icons-material/DoneAll';
+import DoneIcon from '@mui/icons-material/Done';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { getCustomers, updateCustomer, deleteCustomer, deleteAllCustomers } from '../../api/customers';
-import { formatDate, exportToExcel } from '../../utils/export';
+import {
+  getCustomers,
+  updateCustomer,
+  deleteCustomer,
+  deleteAllCustomers,
+  sendCustomerMessage,
+  getCustomerMessages,
+  broadcastCustomerNotification,
+  getPublicAnnouncements,
+} from '../../api/customers';
+import type { OrderCommunicationMessage } from '../../api/orders';
+import { formatDate, formatDateTime, exportToExcel } from '../../utils/export';
 import type { Customer } from '../../types';
 import { usePermission } from '../../hooks/useAuth';
 import {
@@ -39,7 +55,75 @@ const CustomersPage: React.FC = () => {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null);
 
+  // Per-customer real-time notification modal state (same UX as Order updates)
+  const [messageCustomer, setMessageCustomer] = useState<Customer | null>(null);
+  const [custMsgTitle, setCustMsgTitle] = useState('');
+  const [custMsgBody, setCustMsgBody] = useState('');
+
+  // Broadcast to new / all registered customers & app installs modal state
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastAudience, setBroadcastAudience] = useState<'NEW_CUSTOMERS' | 'ALL_CUSTOMERS'>('NEW_CUSTOMERS');
+  const [broadcastIncludeInstalls, setBroadcastIncludeInstalls] = useState(true);
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastBody, setBroadcastBody] = useState('');
+
   const { data: customers = [], isLoading, error } = useQuery({ queryKey: ['customers'], queryFn: getCustomers });
+
+  const {
+    data: customerMessages = [],
+    isFetching: loadingCustomerMessages,
+    refetch: refetchCustomerMessages,
+  } = useQuery({
+    queryKey: ['customer-messages', messageCustomer?.id],
+    queryFn: () => (messageCustomer ? getCustomerMessages(messageCustomer.id) : Promise.resolve([])),
+    enabled: !!messageCustomer,
+    refetchInterval: messageCustomer ? 5000 : false,
+  });
+
+  const {
+    data: publicAnnouncements = [],
+    refetch: refetchPublicAnnouncements,
+  } = useQuery({
+    queryKey: ['public-announcements'],
+    queryFn: getPublicAnnouncements,
+    enabled: broadcastOpen,
+  });
+
+  const sendCustMsgMutation = useMutation({
+    mutationFn: sendCustomerMessage,
+    onSuccess: () => {
+      setCustMsgBody('');
+      refetchCustomerMessages();
+      setSnack({
+        msg: `Notification pushed to ${messageCustomer?.firstName || 'Customer'} (Android, Web & Email)`,
+        severity: 'success',
+      });
+    },
+    onError: (e: any) => {
+      setSnack({
+        msg: e?.response?.data?.message || 'Failed to send notification to customer',
+        severity: 'error',
+      });
+    },
+  });
+
+  const broadcastMutation = useMutation({
+    mutationFn: broadcastCustomerNotification,
+    onSuccess: (res) => {
+      setBroadcastBody('');
+      refetchPublicAnnouncements();
+      setSnack({
+        msg: `Pushed notification to ${res.recipientCount} registered customer(s)${res.publicBroadcastPublished ? ' + newly installed Android/Web apps' : ''}!`,
+        severity: 'success',
+      });
+    },
+    onError: (e: any) => {
+      setSnack({
+        msg: e?.response?.data?.message || 'Failed to push broadcast notification',
+        severity: 'error',
+      });
+    },
+  });
 
   const bagSummary = useMemo(() => computeBagAssignmentSummary(customers), [customers]);
 
@@ -192,11 +276,24 @@ const CustomersPage: React.FC = () => {
     {
       field: 'actions',
       headerName: 'Actions',
-      width: 96,
-      minWidth: 96,
+      width: 128,
+      minWidth: 128,
       sortable: false,
       renderCell: (p) => (
         <Stack direction="row" spacing={0.25}>
+          <Tooltip title="Send Real-Time Notification / Message">
+            <IconButton
+              size="small"
+              color="warning"
+              onClick={() => {
+                setMessageCustomer(p.row);
+                setCustMsgTitle(`Hello ${p.row.firstName || 'Customer'} — Grivana Laundry`);
+                setCustMsgBody('');
+              }}
+            >
+              <ChatIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Assign / Edit Bags">
             <IconButton size="small" color="primary" onClick={() => openBagDialog(p.row)}>
               <ShoppingBagIcon fontSize="small" />
@@ -279,15 +376,30 @@ const CustomersPage: React.FC = () => {
         </Tabs>
 
         <Box sx={{ p: 1.5 }}>
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             <TextField
               size="small"
               placeholder="Search by name, mobile, email, customer code, or bag note..."
-              fullWidth
+              sx={{ flex: 1, minWidth: 220 }}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
             />
+            <Button
+              variant="contained"
+              color="warning"
+              startIcon={<NotificationsActiveIcon />}
+              onClick={() => {
+                setBroadcastTitle('Welcome to Grivana Laundry!');
+                setBroadcastBody('');
+                setBroadcastAudience('NEW_CUSTOMERS');
+                setBroadcastIncludeInstalls(true);
+                setBroadcastOpen(true);
+              }}
+              sx={{ whiteSpace: 'nowrap', px: 2, py: 0.9, fontWeight: 700, textTransform: 'none' }}
+            >
+              Push to New Customers
+            </Button>
             {isSuperAdmin && (
               <Button
                 variant="contained"
@@ -457,6 +569,316 @@ const CustomersPage: React.FC = () => {
             </Button>
           )}
           <Button onClick={() => setViewCustomer(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Send Real-Time Message & Notification to Individual Customer (Same UX as Order Updates) */}
+      <Dialog
+        open={!!messageCustomer}
+        onClose={() => setMessageCustomer(null)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <NotificationsActiveIcon color="warning" />
+          <Box>
+            <Typography sx={{ fontWeight: 800, fontSize: 16 }}>
+              Send Real-Time Notification to Customer
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {messageCustomer?.firstName} {messageCustomer?.lastName} ({messageCustomer?.customerCode}) · {messageCustomer?.mobileNumber}
+            </Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.25 }}>
+            Quick templates (click to pre-fill):
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+            {[
+              {
+                label: '🎉 Welcome + ₹50 OFF',
+                title: 'Welcome to Grivana Laundry!',
+                body: `Welcome ${messageCustomer?.firstName || 'Customer'}! Enjoy Flat ₹50 OFF on your 1st order & FREE Delivery on orders above ₹109. Book your doorstep pickup in 30 seconds!`,
+              },
+              {
+                label: '🚚 Free Delivery Above ₹109',
+                title: 'Free Delivery Above ₹109!',
+                body: `Hi ${messageCustomer?.firstName || 'Customer'}, great news! Doorstep pickup & delivery is now FREE on all standard orders above ₹109. Place your laundry order today!`,
+              },
+              {
+                label: '🎁 First Order Reminder',
+                title: 'Your Flat ₹50 OFF Offer is Waiting!',
+                body: `Hi ${messageCustomer?.firstName || 'Customer'}, you haven't used your Flat ₹50 OFF first-order discount yet. Book Steam Press, Dry Cleaning, or Priority pickup on Grivana now!`,
+              },
+            ].map((tpl) => (
+              <Chip
+                key={tpl.label}
+                label={tpl.label}
+                size="small"
+                clickable
+                onClick={() => {
+                  setCustMsgTitle(tpl.title);
+                  setCustMsgBody(tpl.body);
+                }}
+                sx={{
+                  fontWeight: 700,
+                  fontSize: 11.5,
+                  bgcolor: 'action.hover',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  '&:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
+                }}
+              />
+            ))}
+          </Box>
+
+          <Stack spacing={1.5} sx={{ mb: 2.5 }}>
+            <TextField
+              label="Notification Title"
+              size="small"
+              fullWidth
+              value={custMsgTitle}
+              onChange={(e) => setCustMsgTitle(e.target.value)}
+              placeholder="e.g. Welcome to Grivana Laundry!"
+            />
+            <TextField
+              label="Message to Customer *"
+              size="small"
+              fullWidth
+              multiline
+              minRows={3}
+              value={custMsgBody}
+              onChange={(e) => setCustMsgBody(e.target.value)}
+              placeholder="Type your real-time notification/message for this customer..."
+            />
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                variant="contained"
+                startIcon={sendCustMsgMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+                disabled={!custMsgBody.trim() || sendCustMsgMutation.isPending || !messageCustomer}
+                onClick={() => {
+                  if (!messageCustomer) return;
+                  sendCustMsgMutation.mutate({
+                    customerId: messageCustomer.id,
+                    title: custMsgTitle.trim() || 'Message from Grivana Laundry',
+                    message: custMsgBody.trim(),
+                  });
+                }}
+                sx={{ textTransform: 'none', fontWeight: 800, borderRadius: 2 }}
+              >
+                {sendCustMsgMutation.isPending ? 'Sending...' : 'Send Real-Time Notification'}
+              </Button>
+            </Box>
+          </Stack>
+
+          <Divider sx={{ my: 1.5 }} />
+
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Typography sx={{ fontWeight: 800, fontSize: 13.5 }}>
+              📬 Message History & Read Status ({customerMessages.length})
+            </Typography>
+            <Button size="small" onClick={() => refetchCustomerMessages()} sx={{ textTransform: 'none', fontSize: 11 }}>
+              {loadingCustomerMessages ? 'Syncing...' : '↻ Refresh Status'}
+            </Button>
+          </Box>
+
+          {customerMessages.length === 0 ? (
+            <Box sx={{ py: 3, textAlign: 'center', bgcolor: 'action.hover', borderRadius: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                No notifications sent to {messageCustomer?.firstName || 'this customer'} yet.
+              </Typography>
+            </Box>
+          ) : (
+            <Stack spacing={1.25} sx={{ maxHeight: 240, overflowY: 'auto', pr: 0.5 }}>
+              {customerMessages.map((m: OrderCommunicationMessage) => (
+                <Box
+                  key={m.id}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    border: '1px solid',
+                    borderColor: m.isRead ? 'success.light' : 'warning.light',
+                    bgcolor: m.isRead ? 'rgba(16, 185, 129, 0.06)' : 'rgba(245, 158, 11, 0.06)',
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
+                    <Typography sx={{ fontWeight: 800, fontSize: 13 }}>
+                      {m.title || 'Message from Grivana Laundry'}
+                    </Typography>
+                    <Chip
+                      icon={m.isRead ? <DoneAllIcon sx={{ fontSize: '14px !important' }} /> : <DoneIcon sx={{ fontSize: '14px !important' }} />}
+                      label={m.isRead ? 'Read by Customer' : 'Sent (Unread)'}
+                      color={m.isRead ? 'success' : 'warning'}
+                      size="small"
+                      sx={{ height: 22, fontSize: 10.5, fontWeight: 800 }}
+                    />
+                  </Box>
+                  <Typography variant="body2" sx={{ fontSize: 12.5, mb: 0.75, whiteSpace: 'pre-line' }}>
+                    {m.message}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11 }}>
+                      Sent: {formatDateTime(m.sentDate)}
+                    </Typography>
+                    {m.isRead && m.readAt && (
+                      <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: 'success.main' }}>
+                        ✓✓ Read at {formatDateTime(m.readAt)}
+                      </Typography>
+                    )}
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMessageCustomer(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Broadcast Push Notification to New / All Registered Customers + Newly Installed Apps */}
+      <Dialog
+        open={broadcastOpen}
+        onClose={() => setBroadcastOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <NotificationsActiveIcon color="warning" />
+          <Box>
+            <Typography sx={{ fontWeight: 800, fontSize: 16 }}>
+              Push Notification to New & Registered Customers
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Delivers real-time in-app banners, Android push notifications & Web alerts
+            </Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2} sx={{ pt: 0.5 }}>
+            <FormControl size="small" fullWidth>
+              <InputLabel>Target Audience</InputLabel>
+              <Select
+                label="Target Audience"
+                value={broadcastAudience}
+                onChange={(e) => setBroadcastAudience(e.target.value as 'NEW_CUSTOMERS' | 'ALL_CUSTOMERS')}
+              >
+                <MenuItem value="NEW_CUSTOMERS">New Registered Customers (No Orders Yet / Signed Up in Last 14 Days)</MenuItem>
+                <MenuItem value="ALL_CUSTOMERS">All Active Registered Customers</MenuItem>
+              </Select>
+            </FormControl>
+
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={broadcastIncludeInstalls}
+                  onChange={(e) => setBroadcastIncludeInstalls(e.target.checked)}
+                />
+              }
+              label={
+                <Typography variant="body2" sx={{ fontSize: 12.5 }}>
+                  Also push to newly installed Android apps & opened Web apps (before registration)
+                </Typography>
+              }
+            />
+
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+              {[
+                {
+                  label: '🎉 Welcome + ₹50 OFF + Free > ₹109',
+                  title: 'Welcome to Grivana Laundry!',
+                  body: 'Enjoy Flat ₹50 OFF on your 1st order & FREE Delivery on orders above ₹109. Book your doorstep pickup in 30 seconds!',
+                },
+                {
+                  label: '🚚 Free Delivery Now Above ₹109!',
+                  title: 'FREE Delivery Above ₹109!',
+                  body: 'Great news! Free doorstep pickup & delivery is now available on all standard orders above ₹109 (earlier ₹149). Book now on Grivana!',
+                },
+              ].map((tpl) => (
+                <Chip
+                  key={tpl.label}
+                  label={tpl.label}
+                  size="small"
+                  clickable
+                  onClick={() => {
+                    setBroadcastTitle(tpl.title);
+                    setBroadcastBody(tpl.body);
+                  }}
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: 11.5,
+                    bgcolor: 'action.hover',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    '&:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
+                  }}
+                />
+              ))}
+            </Box>
+
+            <TextField
+              label="Notification Title"
+              size="small"
+              fullWidth
+              value={broadcastTitle}
+              onChange={(e) => setBroadcastTitle(e.target.value)}
+              placeholder="e.g. Welcome to Grivana Laundry!"
+            />
+            <TextField
+              label="Message *"
+              size="small"
+              fullWidth
+              multiline
+              minRows={3}
+              value={broadcastBody}
+              onChange={(e) => setBroadcastBody(e.target.value)}
+              placeholder="Write the message to push to new customers & app users..."
+            />
+
+            {publicAnnouncements.length > 0 && (
+              <>
+                <Divider />
+                <Typography sx={{ fontWeight: 800, fontSize: 13 }}>
+                  📢 Recent App Install Broadcasts ({publicAnnouncements.length})
+                </Typography>
+                <Stack spacing={1} sx={{ maxHeight: 160, overflowY: 'auto' }}>
+                  {publicAnnouncements.slice(0, 5).map((item) => (
+                    <Box
+                      key={item.id}
+                      sx={{ p: 1.25, borderRadius: 1.5, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}
+                    >
+                      <Typography sx={{ fontWeight: 700, fontSize: 12.5 }}>{item.title}</Typography>
+                      <Typography variant="body2" sx={{ fontSize: 12 }}>{item.message}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5 }}>
+                        Sent: {formatDateTime(item.sentDate)}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              </>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBroadcastOpen(false)}>Close</Button>
+          <Button
+            variant="contained"
+            color="warning"
+            startIcon={broadcastMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+            disabled={!broadcastBody.trim() || broadcastMutation.isPending}
+            onClick={() => {
+              broadcastMutation.mutate({
+                audience: broadcastAudience,
+                includeAppInstalls: broadcastIncludeInstalls,
+                title: broadcastTitle.trim() || 'Message from Grivana Laundry',
+                message: broadcastBody.trim(),
+              });
+            }}
+            sx={{ fontWeight: 800, textTransform: 'none' }}
+          >
+            {broadcastMutation.isPending ? 'Pushing...' : 'Push Notification Now'}
+          </Button>
         </DialogActions>
       </Dialog>
 
